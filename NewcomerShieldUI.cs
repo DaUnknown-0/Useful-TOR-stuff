@@ -51,6 +51,9 @@ namespace UsefulTORStuff {
 
         private GameObject panelRoot;
         private GameObject lobbyButton;
+
+        // Read by EarlyDeathShieldUI to stack its own lobby button one row above this one.
+        public static bool ButtonShown { get; private set; }
         private TMPro.TextMeshProUGUI lobbyButtonText;
         private float nextPoll;
 
@@ -72,6 +75,7 @@ namespace UsefulTORStuff {
             // pressed instead of lingering for up to half a second.
             if (lobbyButton != null && lobbyButton.activeSelf && SettingsOverlayView.OverlayOpen()) {
                 lobbyButton.SetActive(false);
+                ButtonShown = false;
                 return;
             }
 
@@ -86,6 +90,7 @@ namespace UsefulTORStuff {
 
             bool show = ShouldShow() && !SettingsOverlayView.OverlayOpen();
             if (show && lobbyButton == null) BuildLobbyButton();
+            ButtonShown = show && lobbyButton != null;
             if (lobbyButton == null) return;
             if (lobbyButton.activeSelf != show) lobbyButton.SetActive(show);
             if (show && lobbyButtonText != null) lobbyButtonText.text = ButtonLabel();
@@ -170,6 +175,9 @@ namespace UsefulTORStuff {
         [HideFromIl2Cpp]
         private void Open() {
             try {
+                // Shares the screen centre with the early-death panel: only one at a time.
+                EarlyDeathShieldUI.Instance?.Close();
+
                 panelRoot = new GameObject("UTSNewcomerShieldUI");
                 DontDestroyOnLoad(panelRoot);
 
