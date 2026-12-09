@@ -148,6 +148,9 @@ namespace UsefulTORStuff {
             new CatalogEntry(9, "com.daunknown.smokescreen", "Unknown's Smokescreen",
                              "DaUnknown-0", "UnknownsSmokescreen", "UnknownsSmokescreen.dll", "Smokescreen",
                              localOnly: true),
+            // Winter add-on for Unknown's Collection (added 2026-12-09, public since that day).
+            new CatalogEntry(10, "com.daunknown.unknownscoldcase", "Unknown's Cold Case",
+                             "DaUnknown-0", "UnknownsColdCase", "UnknownsColdCase.dll", "Cold Case"),
         };
 
         // Reserved: "a mod outside this catalog". Counted in the inventory so the local player can
