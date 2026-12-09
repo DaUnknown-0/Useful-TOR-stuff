@@ -176,7 +176,8 @@ namespace UsefulTORStuff
                     "com.tormod.nightfall",
                     "com.daunknown0.atlas",
                     "com.daunknown.unknownshalloween",
-                    "com.daunknown.smokescreen"
+                    "com.daunknown.smokescreen",
+                    "com.daunknown.unknownscoldcase"
                 };
 
                 foreach (var guid in knownGuids)
@@ -457,14 +458,18 @@ namespace UsefulTORStuff
                     };
                 }
                 else if (modInfo.Guid == "com.tormod.nightfall" || modInfo.Guid == "com.daunknown0.atlas"
-                         || modInfo.Guid == "com.daunknown.unknownshalloween")
+                         || modInfo.Guid == "com.daunknown.unknownshalloween"
+                         || modInfo.Guid == "com.daunknown.unknownscoldcase")
                 {
-                    // Nightfall, Unknown's Atlas and Unknown's Halloween ship the same updater surface under their own type
+                    // Nightfall, Unknown's Atlas, Unknown's Halloween and Unknown's Cold Case ship the same updater
+                    // surface under their own type
                     var tn = modInfo.Guid == "com.daunknown0.atlas"
                         ? "UnknownsAtlas.AtlasUpdater, UnknownsAtlas"
                         : modInfo.Guid == "com.daunknown.unknownshalloween"
                             ? "UnknownsHalloween.HalloweenUpdater, UnknownsHalloween"
-                            : "Nightfall.NightfallUpdater, Nightfall";
+                            : modInfo.Guid == "com.daunknown.unknownscoldcase"
+                                ? "UnknownsColdCase.ColdCaseUpdater, UnknownsColdCase"
+                                : "Nightfall.NightfallUpdater, Nightfall";
                     modInfo.HasUpdate = () => {
                         var type = Type.GetType(tn);
                         var instance = type?.GetProperty("Instance")?.GetValue(null);
