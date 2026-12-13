@@ -105,7 +105,15 @@ namespace UsefulTORStuff {
                         uint optionId = reader.ReadPackedUInt32();
                         uint selection = reader.ReadPackedUInt32();
                         CustomOption option = CustomOption.options.FirstOrDefault(x => x != null && (uint)x.id == optionId);
-                        if (option == null || selection >= (uint)(option.selections?.Length ?? 0)) continue;
+                        if (option == null) continue;
+                        int length = option.selections?.Length ?? 0;
+                        if (selection >= (uint)length) {
+                            // Audit A lässt Bereichsfehler durch: hier kostet er nur diese eine Option.
+                            UsefulTORStuffPlugin.Logger?.LogWarning(
+                                $"[OptionSync] option {optionId}: value {selection} is outside the local list of "
+                                + $"{length} entries (different mod version?), skipped.");
+                            continue;
+                        }
                         received.Add((option, (int)selection));
                     }
                     for (int index = 0; index < received.Count; index++) {

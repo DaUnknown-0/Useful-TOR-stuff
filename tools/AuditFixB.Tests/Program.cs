@@ -12,6 +12,7 @@ namespace UsefulTORStuff {
  public static class DraftLawyerConflict {public static int SelectionForSync(CustomOption o)=>o.selection;}
  public static class UsefulVersionHandshake {public static Dictionary<int,object> playerVersions=new();}
  public static class TorType {public static Type Get(string name)=>typeof(CustomOption).Assembly.GetType(name);}
+ public static class LobbyScreen {public static GameStartManager Current;public static GameStartManager InstanceOrNull()=>Current;}
 }
 class Program {
  static int checks;
@@ -134,6 +135,21 @@ class Program {
   sent.Clear();
   for(int i=0;i<9;i++){Call(typeof(PacedOptionSync),"SpawnPatch","Postfix");Time.realtimeSinceStartup+=.51f;Tick();}
   Check(sent.Count>0,"Dauernde Joins verhindern Sync nicht länger als vier Sekunden");Drain();
+  // Beitritt im Countdown: ohne Nachruhe senden, der anstehende Bündel-Sync zählt als Senden.
+  var lobby=LobbyScreen.Current=new GameStartManager();
+  sent.Clear();Call(typeof(PacedOptionSync),"SpawnPatch","Postfix");
+  Check(PacedOptionSync.Sending,"Anstehender Bündel-Sync zählt als Senden");
+  Time.realtimeSinceStartup+=.16f;Tick();
+  Check(sent.Count==0,"Ohne Countdown wird weiter gebündelt");
+  lobby.startState=GameStartManager.StartingStates.Countdown;Tick();
+  Check(sent.Count==1,"Countdown startet den Bündel-Sync sofort");Drain();
+  // Abgebrochener Countdown: wieder bündeln. Laufende Runde: sofort senden.
+  lobby.startState=GameStartManager.StartingStates.NotStarting;
+  sent.Clear();Call(typeof(PacedOptionSync),"SpawnPatch","Postfix");Time.realtimeSinceStartup+=.16f;Tick();
+  Check(sent.Count==0,"Nach Abbruch gilt wieder die Nachruhe");
+  AmongUsClient.Instance.GameState=InnerNet.InnerNetClient.GameStates.Started;Tick();
+  Check(sent.Count==1,"Laufende Runde startet den Bündel-Sync sofort");Drain();
+  AmongUsClient.Instance.GameState=InnerNet.InnerNetClient.GameStates.Joined;LobbyScreen.Current=null;
   // Ein ausstehender alter Dump darf weder Lobby- noch Hostwechsel überleben.
   sent.Clear();CustomOption.ShareOptionSelections();AmongUsClient.Instance.GameId++;
   Time.realtimeSinceStartup+=.2f;Tick();
