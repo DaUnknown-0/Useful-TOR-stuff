@@ -4,7 +4,8 @@
 
 // Audit 16.11. UTS Teil 2 / TOR-026:
 // Vollständige Optionsübertragungen teilen dieselbe nach Besitzern getrennte Queue.
-// Join-Wellen werden nach 1 s Ruhe, spätestens nach 4 s zusammengefasst.
+// Join-Wellen werden nach 1 s Ruhe, spätestens nach 4 s zusammengefasst, im Countdown und
+// nach dem Start ohne Wartezeit (sonst kommen die Werte erst nach ResetVaribles an).
 // Höchstens 200 Optionen und 900 Nutzbytes pro Paket, mindestens 0,15 s Abstand.
 // BeginGame wartet auf die Queue, einschließlich eines beim Start gewählten Kartenpresets.
 
@@ -138,8 +139,18 @@ namespace UsefulTORStuff {
             return packets;
         }
 
-        /// <summary>True while option packets are still waiting to go out.</summary>
-        internal static bool Sending => queue != null;
+        /// <summary>True while option packets are still waiting to go out, a not yet started join bundle included
+        /// (Host Tools reads this by reflection to hold the countdown).</summary>
+        internal static bool Sending => pending || queue != null;
+
+        // No bundling once the round is about to start or runs. Never GameStartManager.Instance: that getter
+        // constructs a blank lobby screen (LobbyLeakGuard.cs).
+        private static bool StartUnderWay() {
+            var client = AmongUsClient.Instance;
+            if (client != null && client.GameState == InnerNet.InnerNetClient.GameStates.Started) return true;
+            var lobby = LobbyScreen.InstanceOrNull();
+            return lobby != null && lobby.startState == GameStartManager.StartingStates.Countdown;
+        }
 
         [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
         static class TickPatch {
@@ -149,7 +160,7 @@ namespace UsefulTORStuff {
                     EnsureLobby();
                     if (!CanSend()) { ResetQueue(); return; }
                     float now = Time.realtimeSinceStartup;
-                    if (pending && (now - lastAt >= Quiet || now - firstAt >= MaxWait)) StartSync();
+                    if (pending && (now - lastAt >= Quiet || now - firstAt >= MaxWait || StartUnderWay())) StartSync();
                     if (queue != null && now >= nextChunk) { SendChunk(); nextChunk = now + ChunkGap; }
                     if (deferredStart != null && queue == null && !pending && now >= nextChunk) {
                         var start = deferredStart;

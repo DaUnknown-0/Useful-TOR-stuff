@@ -145,13 +145,11 @@ namespace UsefulTORStuff {
             switch (name) {
                 case "ResetVaribles": case "ForceEnd": case "SetGameStarting": return host;
                 case "ShareOptions": {
+                    // Nur Absender und Format. Ein Wert außerhalb der lokalen Liste (andere Modversion)
+                    // darf nicht den ganzen Block kosten: OptionSyncFix überspringt ihn je Option.
                     int count = d.Byte();
                     bool valid = host && count <= 200;
-                    for (int i = 0; i < count; i++) {
-                        uint id = d.Packed(), selection = d.Packed();
-                        var option = CustomOption.options.FirstOrDefault(x => x != null && x.id == id);
-                        if (selection > int.MaxValue || option != null && selection >= option.selections.Length) valid = false;
-                    }
+                    for (int i = 0; i < count; i++) { d.Packed(); d.Packed(); }
                     return valid;
                 }
                 case "WorkaroundSetRoles": {

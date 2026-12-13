@@ -56,6 +56,7 @@ public class PlayerControl {
 public class AmongUsClient {
  public static AmongUsClient Instance;
  public bool AmHost; public int GameId=1,HostId=1;
+ public InnerNet.InnerNetClient.GameStates GameState;
  public readonly List<(float At,byte[] Bytes)> Sent=new();
  public Hazel.MessageWriter StartRpcImmediately(uint net,byte id,Hazel.SendOption send,int target)=>new();
  public void FinishRpcImmediately(Hazel.MessageWriter writer)=>Sent.Add((UnityEngine.Time.realtimeSinceStartup,writer.Bytes.ToArray()));
@@ -64,7 +65,12 @@ public class AmongUsClient {
 public class PlayerPhysics { public void CoSpawnPlayer() {} }
 public class HudManager { public void Update() {} }
 public class MainMenuManager { public void Start() {} }
+namespace InnerNet {
+ public class InnerNetClient { public enum GameStates { NotJoined, Joined, Started, Ended } }
+}
 public class GameStartManager {
+ public enum StartingStates { NotStarting, Countdown, Starting }
+ public StartingStates startState;
  public int Starts;
  public void ResetStartState() {}
  [MethodImpl(MethodImplOptions.NoInlining)] public void BeginGame() {Starts++;}
