@@ -99,8 +99,8 @@ namespace UsefulTORStuff {
 
         // PERF: the block used to be rebuilt from scratch every frame by whichever mod rendered
         // first - an OrderBy, a Join and several interpolations, sixty times a second, for text
-        // that changes only when a mod's line changes, the list is expanded/collapsed or the
-        // lobby turns into a round. It is now cached per copy of this file, keyed on exactly those
+        // that changes only when a mod's line changes or the list is expanded/collapsed.
+        // It is now cached per copy of this file, keyed on exactly those
         // inputs; the shared members version lives in AppDomain like the rest of the state.
         private const string VersionKey = "TORMods.CollectiveVersion";
         private static int MembersVersion() =>
@@ -108,12 +108,14 @@ namespace UsefulTORStuff {
 
         private static string cachedBlock;
         private static int cachedVersion = -1, cachedCount = -1;
-        private static bool cachedExpanded, cachedLobby;
+        private static bool cachedExpanded;
 
-        private static string BlockFor(Dictionary<string, string> members, bool lobby, bool expanded) {
+        // Lobby and round behave the same since 13.12.2026 (User: "soll auch in der lobby ausklappbar sein,
+        // wie in game"): collapsed to "Unknown's Collective (N) >", a click lists every mod.
+        private static string BlockFor(Dictionary<string, string> members, bool expanded) {
             int version = MembersVersion();
             if (cachedBlock != null && version == cachedVersion && members.Count == cachedCount
-                && lobby == cachedLobby && expanded == cachedExpanded)
+                && expanded == cachedExpanded)
                 return cachedBlock;
 
             string block;
@@ -121,11 +123,6 @@ namespace UsefulTORStuff {
                 // Exactly one of our mods loaded: behave exactly as every mod used to on
                 // its own - one clickable line, no collective wrapper.
                 block = $"<link=\"{SoleLinkId}\">{members.Values.First()}</link>";
-            } else if (lobby) {
-                // Lobby: the "Unknown's Collective" name is a round-time thing -
-                // list every mod's own line here, same as each used to show on its own.
-                var lines = members.Values.OrderBy(v => v, StringComparer.Ordinal);
-                block = $"<link=\"{ToggleLinkId}\">" + string.Join("\n", lines) + "</link>";
             } else if (!expanded) {
                 // ">" / "v" rather than a real arrow glyph: the HUD's TMP font is ASCII-only
                 // (see the world-space overlay lesson - ▸▾ etc. render as a missing-glyph box).
@@ -143,7 +140,6 @@ namespace UsefulTORStuff {
             cachedBlock = block;
             cachedVersion = version;
             cachedCount = members.Count;
-            cachedLobby = lobby;
             cachedExpanded = expanded;
             return block;
         }
@@ -161,7 +157,7 @@ namespace UsefulTORStuff {
                 if (members.Count == 0) return text;
 
                 // PERF (2026-11-13): every later mod's call this frame finds the marker and is done here,
-                // before the click and ShipStatus reads below. Each of those reads boxes a value on the
+                // before the click read below. Each such read boxes a value on the
                 // il2cpp heap through Il2CppInterop, and up to eight mods called them every frame. The
                 // game rewrites the ping text every frame, so the marker always comes from this frame and
                 // the first mod to run has already handled the click and the credit line.
@@ -182,10 +178,8 @@ namespace UsefulTORStuff {
                             // any single mod's name always has.
                             AppDomain.CurrentDomain.SetData(CreditKey, !CreditVisible());
                             // With two or more mods contributing, it ALSO expands/collapses the list,
-                            // but only in a round: the lobby always lists every mod and ignores the
-                            // state, so a lobby click flipped it unseen and the round started the other
-                            // way round (audit 2026-10-04).
-                            if (id == ToggleLinkId && !Gone(ShipStatus.Instance)) SetExpanded(!Expanded());
+                            // in the lobby and in a round alike (the state carries over between them).
+                            if (id == ToggleLinkId) SetExpanded(!Expanded());
                         }
                     }
                 }
@@ -193,7 +187,7 @@ namespace UsefulTORStuff {
                 // Idempotency: whichever mod's patch runs first this frame renders the block: every
                 // later mod's Render() call this same frame sees the marker and leaves `text` alone.
                 if (!text.Contains(MarkerPrefix)) {
-                    string block = BlockFor(members, Gone(ShipStatus.Instance), Expanded());
+                    string block = BlockFor(members, Expanded());
 
                     int nl = text.IndexOf('\n');
                     text = nl >= 0
