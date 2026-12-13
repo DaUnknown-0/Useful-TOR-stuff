@@ -1445,5 +1445,6 @@
  "uts.sheriffproof.option_cooldown": "Cooldown After A Refused Shot",
  "uts.sheriffproof.refused": "First round: you may only shoot someone you saw at hard proof (a kill, morphing and the like).",
  "uts.sheriffproof.option_thief": "Also For The Thief",
- "uts.sheriffproof.log_header": "Refused shots last round (no hard proof):"
+ "uts.sheriffproof.log_header": "Refused shots last round (no hard proof):",
+ "uts.taskcompass.option_name": "Task Compass"
 }

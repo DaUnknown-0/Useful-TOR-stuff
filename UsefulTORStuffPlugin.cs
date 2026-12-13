@@ -51,7 +51,7 @@ public class UsefulTORStuffPlugin : BasePlugin
 {
     public const string PluginGuid = "com.tormod.usefultorstuff";
     public const string PluginName = "TOR - Forgotten Fixes";
-    public const string PluginVersion = "1.7.10.2";
+    public const string PluginVersion = "1.7.10.3";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
 
     // Module byte for the mod-presence handshake (see UsefulVersionHandshake). Since the RPC
@@ -169,7 +169,11 @@ public class UsefulTORStuffPlugin : BasePlugin
         MenuMusic.Bind(Config);
         LobbyMusic.Bind(Config);
         MeetingMusic.Bind(Config);
+        FreshDeaths.Bind(Config);   // NEW/BODY marks on meeting plates (local only, see FreshDeaths.cs)
+        MeetingNotes.Bind(Config);   // own notes on meeting plates (local only, see MeetingNotes.cs)
         ReactorTrack.Bind(Config);
+        TaskCompass.Bind(Config);   // key + duration of the task compass (local; the host option is created below)
+        ChatMention.Bind(Config);   // chat lines that name you stand out (local only, see ChatMention.cs)
         PresetsSelfTest.Bind(Config);
 
         MinDropDistance = Config.Bind(
@@ -467,6 +471,7 @@ public class UsefulTORStuffPlugin : BasePlugin
 
         // Kill feed for dead players (option 1396, General tab, off by default). Ticked by SessionStatsUI.
         GhostKillFeed.CreateOptions();
+        TaskCompass.CreateOptions();   // option 2352, arrows to your unfinished tasks on a key press
         OwnFailSound.CreateOptions();
 
         // Round replay in the lobby (option 1397, General tab, on by default). Records on every client,
@@ -551,6 +556,10 @@ public class UsefulTORStuffPlugin : BasePlugin
 
         // Pets: main-thread pump for the online list and pending registrations.
         AddComponent<UTSPetsDriver>();
+        AddComponent<FreshDeathsDriver>();
+        AddComponent<MeetingNotesDriver>();
+        AddComponent<TaskCompassDriver>();
+        AddComponent<ChatMentionDriver>();
 
         // Host-only lobby panel for the newcomer kill shield (who gets a free first round).
         AddComponent<NewcomerShieldUI>();

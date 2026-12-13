@@ -171,6 +171,21 @@ publishes a sabotage block over shared `AppDomain` state (no hard dependency). S
 it — every sabotage is refused, and on the host the shared timer is kept positive so host validation
 rejects it too — regardless of whether the tuning toggle itself is on.
 
+## Comfort features (local)
+
+Four small helpers for meetings and tasks. They only change what you see on your own screen and send
+nothing, so they reveal nothing about anybody's role.
+
+| Feature | Switch | What it does |
+|---|---|---|
+| Fresh Deaths | config `[FreshDeaths] Enabled` (on) | In a meeting, everyone who died since the last meeting gets an orange "NEW" on their plate, the reported body gets "BODY", and a line under the title says how many died |
+| Meeting Notes | config `[MeetingNotes] Enabled` (on) | Right-click a plate to cycle your own note: "?" (yellow), "SUS" (red), "SAFE" (green), nothing. Notes stay for the whole round; a left click still votes |
+| Chat Mention | config `[ChatMention]` | A chat line that names you (or an extra name from the config) is tinted gold, plays a short higher "ding" on the SFX volume and puts a gold "@" on the closed chat button |
+| Task Compass | host option 2352 "Task Compass" (General, Off), key `[TaskCompass] Key` (X) | Press the key and yellow arrows point to your unfinished tasks for a few seconds, each to the console of the task's current step. Not in meetings, the lobby, or with the map, a minigame or the chat open |
+
+Self tests (freeplay, only with the environment variable): `UTS_PROTO_DIAG=fresh|notes|mention|compass`,
+screenshots in `BepInEx/UTSProtoShots`.
+
 ## Custom icons & audio
 
 Several buttons now carry their own icon (the borrowed TOR sprite is only a fallback) and play a short

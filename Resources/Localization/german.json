@@ -1445,5 +1445,6 @@
  "uts.sheriffproof.option_cooldown": "Abklingzeit nach einem abgelehnten Schuss",
  "uts.sheriffproof.refused": "Erste Runde: Du darfst nur schießen, wenn du einen Hardproof gesehen hast (Kill, Morphen und Ähnliches).",
  "uts.sheriffproof.option_thief": "Auch für den Thief",
- "uts.sheriffproof.log_header": "Abgelehnte Schüsse letzte Runde (kein Hardproof):"
+ "uts.sheriffproof.log_header": "Abgelehnte Schüsse letzte Runde (kein Hardproof):",
+ "uts.taskcompass.option_name": "Aufgaben-Kompass"
 }
