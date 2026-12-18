@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Suivant ({0} de plus)",
  "uts.whatsnew.close": "Compris",
  "uts.whatsnew.open": "Notes complètes sur GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Afficher le temps de recharge des sabotages en secondes"
+ "uts.sabotagetuning.show_cooldown_seconds": "Afficher le temps de recharge des sabotages en secondes",
+ "uts.sheriffproof.option_name": "Le Sheriff a besoin d'une preuve formelle avant la première réunion",
+ "uts.sheriffproof.option_cooldown": "Temps de recharge après un tir refusé",
+ "uts.sheriffproof.refused": "Premier tour : tu ne peux tirer que sur quelqu'un vu avec une preuve formelle (un kill, une transformation, etc.).",
+ "uts.sheriffproof.option_thief": "Aussi pour le Thief",
+ "uts.sheriffproof.log_header": "Tirs refusés au dernier tour (sans preuve formelle) :",
+ "uts.taskcompass.option_name": "Boussole des tâches"
 }

@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Tiếp ({0} nữa)",
  "uts.whatsnew.close": "Đã hiểu",
  "uts.whatsnew.open": "Ghi chú đầy đủ trên GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Hiện số giây hồi chiêu phá hoại"
+ "uts.sabotagetuning.show_cooldown_seconds": "Hiện số giây hồi chiêu phá hoại",
+ "uts.sheriffproof.option_name": "Sheriff cần bằng chứng xác thực trước cuộc họp đầu tiên",
+ "uts.sheriffproof.option_cooldown": "Thời gian hồi sau một phát bắn bị từ chối",
+ "uts.sheriffproof.refused": "Vòng đầu: bạn chỉ được bắn người mà bạn đã thấy với bằng chứng xác thực (một kill, biến hình và tương tự).",
+ "uts.sheriffproof.option_thief": "Áp dụng cả cho Thief",
+ "uts.sheriffproof.log_header": "Các phát bắn bị từ chối ở vòng trước (không có bằng chứng xác thực):",
+ "uts.taskcompass.option_name": "La bàn nhiệm vụ"
 }

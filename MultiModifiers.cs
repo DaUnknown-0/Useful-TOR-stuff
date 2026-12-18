@@ -446,10 +446,13 @@ namespace UsefulTORStuff {
         // ====================================================================
         // Extra-Armored behaviour: block the first murder attempt, break + sync the armor.
         // ====================================================================
+        internal static int ArmoredPatchSeen;   // self test: does this postfix still run?
+
         [HarmonyPatch(typeof(Helpers), nameof(Helpers.checkArmored))]
         static class ArmoredPatch {
             public static void Postfix(ref bool __result, PlayerControl target, bool breakShield,
                                        bool showShield, bool additionalCondition) {
+                ArmoredPatchSeen++;
                 try {
                     // Ability self-probes (bomb plant etc.) never hit armor - see BomberArmoredFix.
                     if (BomberArmoredFix.InSelfCheck) return;
@@ -460,6 +463,109 @@ namespace UsefulTORStuff {
                     if (showShield) target.ShowFailedMurder();
                     __result = true;
                 } catch { }
+            }
+        }
+
+        // Second stage (16.12.2026): the postfix on checkArmored above is not reliable. Measured in a
+        // fresh round it did not run at all, neither from inside checkMuderAttempt nor called
+        // directly, and came back only after a few thousand calls. The extra armor then let the
+        // first kill through. This postfix sits on checkMuderAttempt itself, the same hook the other
+        // kill protections use. If the stage above already blocked, TOR returned BlankKill and this
+        // one does nothing. Low priority: hides and shields that stop the kill anyway come first, so
+        // the armor only breaks when it is needed.
+        internal static int KillCheckSeen;   // bumped on every run: lets the kill button see whether this hook is alive
+
+        [HarmonyPatch(typeof(Helpers), nameof(Helpers.checkMuderAttempt))]
+        static class ArmoredKillCheckPatch {
+            [HarmonyPriority(Priority.Low)]
+            public static void Postfix(ref MurderAttemptResult __result, PlayerControl killer, PlayerControl target) {
+                KillCheckSeen++;
+                try {
+                    if (killer == null || target == null || killer.PlayerId == target.PlayerId) return;   // probes and self-checks
+                    // TOR's Thief case: a failed steal kills the Thief unless HIS armor takes it.
+                    if (__result == MurderAttemptResult.SuppressKill && Thief.suicideFlag && Thief.thief != null
+                        && killer == Thief.thief && HasWholeExtraArmor(killer.PlayerId)) {
+                        Thief.suicideFlag = false;
+                        SendBreakExtraArmor(killer.PlayerId);
+                        killer.ShowFailedMurder();
+                        return;
+                    }
+                    if (__result != MurderAttemptResult.PerformKill && __result != MurderAttemptResult.DelayVampireKill) return;
+                    if (!HasWholeExtraArmor(target.PlayerId) || !ArmorCountsAsAttempt(killer, target)) return;
+                    SendBreakExtraArmor(target.PlayerId);
+                    if (killer == PlayerControl.LocalPlayer) target.ShowFailedMurder();
+                    __result = MurderAttemptResult.BlankKill;   // cooldown restarts, as with TOR's own Armored
+                } catch (Exception e) {
+                    UsefulTORStuffPlugin.Logger?.LogWarning($"[MultiModifiers] armor kill check failed: {e.Message}");
+                }
+            }
+        }
+
+        // TORMapOptions is internal to TOR: read its first-kill shield through reflection, once.
+        private static FieldInfo fiShieldFirstKill, fiFirstKillPlayer;
+        private static bool firstKillFieldsTried;
+        private static bool FirstKillShielded(PlayerControl target) {
+            try {
+                if (!firstKillFieldsTried) {
+                    firstKillFieldsTried = true;
+                    var t = TorType.Get("TheOtherRoles.TORMapOptions");
+                    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+                    fiShieldFirstKill = t?.GetField("shieldFirstKill", flags);
+                    fiFirstKillPlayer = t?.GetField("firstKillPlayer", flags);
+                }
+                if (fiShieldFirstKill == null || fiFirstKillPlayer == null) return false;
+                return fiShieldFirstKill.GetValue(null) is bool on && on
+                    && fiFirstKillPlayer.GetValue(null) is PlayerControl p && p == target;
+            } catch { return false; }
+        }
+
+        private static bool HasWholeExtraArmor(byte playerId) =>
+            IsExtraArmored(playerId) && !brokenExtraArmor.Contains(playerId);
+
+        // TOR's own armor or one of the extra ones still unbroken: the kill check guard only works while this holds.
+        internal static bool AnyWholeArmor() {
+            if (Armored.armored != null && !Armored.isBrokenArmor) return true;
+            for (int i = 0; i < armoreds.Count; i++) if (HasWholeExtraArmor(armoreds[i])) return true;
+            return false;
+        }
+
+        // TOR's additionalCondition at the armor check: a Sheriff shooting someone he may not kill
+        // is no murder attempt on the target (the Sheriff dies himself), the armor stays whole.
+        // Includes the Spy switch from AuditFixC_Targets (TOR-012).
+        internal static bool ArmorCountsAsAttempt(PlayerControl killer, PlayerControl target) {
+            if (Sheriff.sheriff == null || killer.PlayerId != Sheriff.sheriff.PlayerId) return true;
+            if (Helpers.isEvil(target) && Sheriff.canKillNeutrals) return true;
+            if (Helpers.isKiller(target)) return true;
+            return target == Spy.spy && Sheriff.spyCanDieToSheriff;
+        }
+
+        // Third stage, for ShieldKillButtonGuard: the impostor kill button starts in an Il2Cpp method
+        // whose detour tiering does not touch. If the hook on checkMuderAttempt is gone as well
+        // (probe: a call without a killer, TOR returns at once), the button itself takes the hit:
+        // the armor breaks, the cooldown restarts, nobody dies. Returns true if it blocked the kill.
+        internal static bool BlockAtKillButton(PlayerControl target) {
+            try {
+                var me = PlayerControl.LocalPlayer;
+                if (me == null || target == null || !HasWholeExtraArmor(target.PlayerId)) return false;
+                int before = KillCheckSeen;
+                try { Helpers.checkMuderAttempt(null, me); } catch { }
+                if (KillCheckSeen != before) return false;   // the hook is alive and will handle it
+                if (Deputy.handcuffedPlayers.Contains(me.PlayerId)) return false;   // TOR's prefix stops there, no attempt
+                // Protections TOR checks before the armor keep the armor whole.
+                if (Medic.shielded != null && Medic.shielded == target) return false;
+                if (FirstKillShielded(target)) return false;
+                if (Mini.mini != null && target == Mini.mini && !Mini.isGrownUp()) return false;
+                if (TimeMaster.shieldActive && TimeMaster.timeMaster != null && TimeMaster.timeMaster == target) return false;
+                if (Pursuer.blankedList.Any(x => x.PlayerId == me.PlayerId)) return false;
+                SendBreakExtraArmor(target.PlayerId);
+                target.ShowFailedMurder();
+                me.killTimer = GameOptionsManager.Instance.currentNormalGameOptions.KillCooldown;
+                UsefulTORStuffPlugin.Logger?.LogInfo(
+                    $"[MultiModifiers] extra armor of {target.Data?.PlayerName} held at the kill button (kill check hook not running).");
+                return true;
+            } catch (Exception e) {
+                UsefulTORStuffPlugin.Logger?.LogWarning($"[MultiModifiers] armor at kill button failed: {e.Message}");
+                return false;
             }
         }
 

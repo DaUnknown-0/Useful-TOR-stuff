@@ -116,6 +116,8 @@ namespace UsefulTORStuff {
             // remembered right away: a crash or a closed game must not show the same notes forever
             Seen.Value = string.Join(";", seen.Select(kv => kv.Key + "=" + kv.Value));
             if (changed.Count == 0) yield break;
+            // self tests photograph the main menu: UTS_NO_WHATSNEW=1 keeps the panel away (nothing else reads it)
+            if (Environment.GetEnvironmentVariable("UTS_NO_WHATSNEW") == "1") yield break;
 
             foreach (var (entry, ver) in changed) {
                 var req = new UnityWebRequest();

@@ -761,7 +761,7 @@ namespace UsefulTORStuff {
                     var set = FramesFor(l, r0.transform.lossyScale.y / Mathf.Max(1e-4f, Mathf.Abs(SceneScale(__instance))));
                     // being petted: the pet's own cuddle frames from frame 0 (vanilla plays its petClip on the carrier, which we draw over)
                     bool petted = false;
-                    try { petted = set[4] != null && __instance.beingPet; } catch { }
+                    try { petted = set[4] != null && (__instance.beingPet || diagPet); } catch { }
                     var key = __instance.Pointer;
                     if (petted && !petStart.ContainsKey(key)) petStart[key] = Now();
                     else if (!petted && petStart.Count > 0) petStart.Remove(key);
@@ -887,20 +887,24 @@ namespace UsefulTORStuff {
         private static float diagStart = -1f;
         private static int diagStep;
 
-        // UTS_PET_DIAG_KEYS=a,b,c: equip each pet in turn (6 s each), shoot it standing and walking right, then "all done"
+        // UTS_PET_DIAG_KEYS=a,b,c: equip each pet in turn (8 s each), shoot it standing, walking right and twice while it is
+        // being petted (diagPet stands in for PetBehaviour.beingPet: nobody presses the pet button here), then "all done"
+        private const float DiagPerKey = 8f;
+        private static bool diagPet;
         private static readonly string[] DiagKeys = (Environment.GetEnvironmentVariable("UTS_PET_DIAG_KEYS") ?? "")
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         private static void DiagTickKeys(PlayerControl lp, float t, string dir) {
-            int i = (int)((t - 4f) / 6f);
-            float u = t - 4f - i * 6f;
+            int i = (int)((t - 4f) / DiagPerKey);
+            float u = t - 4f - i * DiagPerKey;
             if (t < 4f) return;
             if (i >= DiagKeys.Length) {
                 diagWalk = 0f;
+                diagPet = false;
                 if (diagStep != 99) { diagStep = 99; Log("diag: all done"); }
                 return;
             }
-            int phase = u < 0.5f ? 0 : u < 2.5f ? 1 : u < 4.5f ? 2 : 3;
+            int phase = u < 0.5f ? 0 : u < 2.5f ? 1 : u < 4.5f ? 2 : u < 5.6f ? 3 : u < 6.2f ? 4 : u < 6.8f ? 5 : u < 7.5f ? 6 : 7;
             int step = 1000 + i * 10 + phase;
             if (step == diagStep) return;
             diagStep = step;
@@ -908,6 +912,7 @@ namespace UsefulTORStuff {
             if (phase == 0) {
                 Directory.CreateDirectory(dir);
                 diagWalk = 0f;
+                diagPet = false;
                 if (int.TryParse(Environment.GetEnvironmentVariable("UTS_PET_DIAG_COLOR"), out int col)) lp.RpcSetColor((byte)col);
                 lp.RpcSetPet(IdPrefix + key);
                 Log($"diag: pet {key} set (known {live.ContainsKey(IdPrefix + key)}, may wear {LocalMay(IdPrefix + key)})");
@@ -920,8 +925,18 @@ namespace UsefulTORStuff {
             } else if (phase == 2) {
                 ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"pet_{key}_walk.png"));
                 diagWalk = -1f;
-            } else {
+            } else if (phase == 3) {
                 diagWalk = 0f;
+            } else if (phase == 4) {
+                bool has = live.TryGetValue(IdPrefix + key, out var l) && l.Def.Pet != null && l.Def.Pet.Length > 0;
+                Log($"diag: {key} is being petted (petting frames: {(has ? l.Def.Pet.Length.ToString() : "none")})");
+                diagPet = true;
+            } else if (phase == 5) {
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"pet_{key}_pet1.png"));
+            } else if (phase == 6) {
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"pet_{key}_pet2.png"));
+            } else {
+                diagPet = false;
             }
         }
 

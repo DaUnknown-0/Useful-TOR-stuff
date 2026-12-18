@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "İleri ({0} tane daha)",
  "uts.whatsnew.close": "Anladım",
  "uts.whatsnew.open": "Tüm notlar GitHub'da",
- "uts.sabotagetuning.show_cooldown_seconds": "Sabotaj Bekleme Süresini Saniye Olarak Göster"
+ "uts.sabotagetuning.show_cooldown_seconds": "Sabotaj Bekleme Süresini Saniye Olarak Göster",
+ "uts.sheriffproof.option_name": "Sheriff ilk toplantıdan önce kesin kanıt ister",
+ "uts.sheriffproof.option_cooldown": "Reddedilen atıştan sonra bekleme süresi",
+ "uts.sheriffproof.refused": "İlk tur: yalnızca kesin kanıtla gördüğün birine ateş edebilirsin (bir kill, şekil değiştirme ve benzeri).",
+ "uts.sheriffproof.option_thief": "Thief için de geçerli",
+ "uts.sheriffproof.log_header": "Geçen tur reddedilen atışlar (kesin kanıt yok):",
+ "uts.taskcompass.option_name": "Görev Pusulası"
 }

@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "下一條（還有{0}條）",
  "uts.whatsnew.close": "知道了",
  "uts.whatsnew.open": "在 GitHub 查看完整說明",
- "uts.sabotagetuning.show_cooldown_seconds": "顯示破壞冷卻秒數"
+ "uts.sabotagetuning.show_cooldown_seconds": "顯示破壞冷卻秒數",
+ "uts.sheriffproof.option_name": "第一次會議前 Sheriff 需要確鑿證據",
+ "uts.sheriffproof.option_cooldown": "射擊被拒後的冷卻時間",
+ "uts.sheriffproof.refused": "第一輪：你只能射擊親眼看到確鑿證據（擊殺、變形等）的玩家。",
+ "uts.sheriffproof.option_thief": "Thief 同樣適用",
+ "uts.sheriffproof.log_header": "上一輪被拒絕的射擊（無確鑿證據）：",
+ "uts.taskcompass.option_name": "任務指南針"
 }

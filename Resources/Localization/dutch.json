@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Volgende (nog {0})",
  "uts.whatsnew.close": "Begrepen",
  "uts.whatsnew.open": "Alle notities op GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Sabotage-cooldown in seconden tonen"
+ "uts.sabotagetuning.show_cooldown_seconds": "Sabotage-cooldown in seconden tonen",
+ "uts.sheriffproof.option_name": "Sheriff heeft hard bewijs nodig vóór de eerste meeting",
+ "uts.sheriffproof.option_cooldown": "Afkoeltijd na een geweigerd schot",
+ "uts.sheriffproof.refused": "Eerste ronde: je mag alleen schieten op iemand die je met hard bewijs hebt gezien (een kill, morphen en dergelijke).",
+ "uts.sheriffproof.option_thief": "Ook voor de Thief",
+ "uts.sheriffproof.log_header": "Geweigerde schoten vorige ronde (geen hard bewijs):",
+ "uts.taskcompass.option_name": "Taakkompas"
 }

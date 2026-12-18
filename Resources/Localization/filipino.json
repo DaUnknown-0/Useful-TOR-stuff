@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Susunod ({0} pa)",
  "uts.whatsnew.close": "Sige",
  "uts.whatsnew.open": "Buong notes sa GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Ipakita ang Segundo ng Sabotage Cooldown"
+ "uts.sabotagetuning.show_cooldown_seconds": "Ipakita ang Segundo ng Sabotage Cooldown",
+ "uts.sheriffproof.option_name": "Kailangan ng Sheriff ng matibay na patunay bago ang unang meeting",
+ "uts.sheriffproof.option_cooldown": "Cooldown pagkatapos ng tinanggihang putok",
+ "uts.sheriffproof.refused": "Unang round: puwede ka lang bumaril ng taong nakita mong may matibay na patunay (kill, pag-morph at iba pa).",
+ "uts.sheriffproof.option_thief": "Pati para sa Thief",
+ "uts.sheriffproof.log_header": "Mga tinanggihang putok noong nakaraang round (walang matibay na patunay):",
+ "uts.taskcompass.option_name": "Task Compass"
 }

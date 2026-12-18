@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Далее (ещё {0})",
  "uts.whatsnew.close": "Понятно",
  "uts.whatsnew.open": "Все заметки на GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Показывать секунды перезарядки саботажа"
+ "uts.sabotagetuning.show_cooldown_seconds": "Показывать секунды перезарядки саботажа",
+ "uts.sheriffproof.option_name": "Sheriff нужно веское доказательство до первого собрания",
+ "uts.sheriffproof.option_cooldown": "Перезарядка после отклонённого выстрела",
+ "uts.sheriffproof.refused": "Первый раунд: стрелять можно только в того, кого ты видел с веским доказательством (убийство, превращение и т. п.).",
+ "uts.sheriffproof.option_thief": "Также для Thief",
+ "uts.sheriffproof.log_header": "Отклонённые выстрелы в прошлом раунде (нет веского доказательства):",
+ "uts.taskcompass.option_name": "Компас заданий"
 }

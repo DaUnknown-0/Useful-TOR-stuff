@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Siguiente ({0} más)",
  "uts.whatsnew.close": "Entendido",
  "uts.whatsnew.open": "Notas completas en GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Mostrar segundos del enfriamiento de sabotaje"
+ "uts.sabotagetuning.show_cooldown_seconds": "Mostrar segundos del enfriamiento de sabotaje",
+ "uts.sheriffproof.option_name": "El Sheriff necesita una prueba contundente antes de la primera reunión",
+ "uts.sheriffproof.option_cooldown": "Enfriamiento tras un disparo rechazado",
+ "uts.sheriffproof.refused": "Primera ronda: solo puedes disparar a alguien que viste con una prueba contundente (un kill, una transformación y similares).",
+ "uts.sheriffproof.option_thief": "También para el Thief",
+ "uts.sheriffproof.log_header": "Disparos rechazados en la última ronda (sin prueba contundente):",
+ "uts.taskcompass.option_name": "Brújula de tareas"
 }

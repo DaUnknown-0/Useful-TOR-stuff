@@ -182,6 +182,10 @@ namespace UsefulTORStuff {
                 "Diagnostics only: repair a lost patch by re-detouring the method (Unpatch + Patch). " +
                 "Linked to hard crashes on 2026-09-24 (coreclr fatal error seconds after the third " +
                 "repair of a session) - leave off.");
+            FFKillCheckGuard.Enabled = config.Bind("DetourWatchdog", "GuardKillCheck", true,
+                "While an unbroken armor exists in a round: check every 10 seconds whether the patches on TOR's kill " +
+                "check still run, and set them again when they do not (the old jump is inspected first and left alone " +
+                "when the runtime has already moved on). Client-local.").Value;
             // 0.5s, not the 5s this started with. Measured 2026-08-17: a repair at lobby entry held
             // for less than the gap to the next check, because getRoleInfoForPlayer is called
             // constantly and drops its patches again within seconds of every repair - the log reads

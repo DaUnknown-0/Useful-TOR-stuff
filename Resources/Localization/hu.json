@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Tovább (még {0})",
  "uts.whatsnew.close": "Rendben",
  "uts.whatsnew.open": "Teljes jegyzetek a GitHubon",
- "uts.sabotagetuning.show_cooldown_seconds": "Szabotázs-újratöltés másodpercben"
+ "uts.sabotagetuning.show_cooldown_seconds": "Szabotázs-újratöltés másodpercben",
+ "uts.sheriffproof.option_name": "A Sheriffnek kemény bizonyíték kell az első gyűlés előtt",
+ "uts.sheriffproof.option_cooldown": "Töltési idő egy elutasított lövés után",
+ "uts.sheriffproof.refused": "Első kör: csak olyanra lőhetsz, akit kemény bizonyítékon láttál (gyilkosság, alakváltás és hasonlók).",
+ "uts.sheriffproof.option_thief": "A Thiefre is",
+ "uts.sheriffproof.log_header": "Elutasított lövések az előző körben (nincs kemény bizonyíték):",
+ "uts.taskcompass.option_name": "Feladatiránytű"
 }
