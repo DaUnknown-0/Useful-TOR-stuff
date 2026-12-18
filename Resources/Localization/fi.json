@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Seuraava (vielä {0})",
  "uts.whatsnew.close": "Selvä",
  "uts.whatsnew.open": "Kaikki muistiinpanot GitHubissa",
- "uts.sabotagetuning.show_cooldown_seconds": "Näytä sabotaasin latausaika sekunteina"
+ "uts.sabotagetuning.show_cooldown_seconds": "Näytä sabotaasin latausaika sekunteina",
+ "uts.sheriffproof.option_name": "Sheriff tarvitsee kovan todisteen ennen ensimmäistä kokousta",
+ "uts.sheriffproof.option_cooldown": "Latausaika hylätyn laukauksen jälkeen",
+ "uts.sheriffproof.refused": "Ensimmäinen kierros: saat ampua vain pelaajaa, jonka näit kovan todisteen kanssa (tappo, muodonmuutos ja vastaavat).",
+ "uts.sheriffproof.option_thief": "Myös Thiefille",
+ "uts.sheriffproof.log_header": "Hylätyt laukaukset viime kierroksella (ei kovaa todistetta):",
+ "uts.taskcompass.option_name": "Tehtäväkompassi"
 }

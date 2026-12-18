@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Lanjut ({0} lagi)",
  "uts.whatsnew.close": "Oke",
  "uts.whatsnew.open": "Catatan lengkap di GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Tampilkan Detik Cooldown Sabotase"
+ "uts.sabotagetuning.show_cooldown_seconds": "Tampilkan Detik Cooldown Sabotase",
+ "uts.sheriffproof.option_name": "Sheriff butuh bukti kuat sebelum meeting pertama",
+ "uts.sheriffproof.option_cooldown": "Cooldown setelah tembakan ditolak",
+ "uts.sheriffproof.refused": "Ronde pertama: kamu hanya boleh menembak orang yang kamu lihat dengan bukti kuat (kill, morph, dan sejenisnya).",
+ "uts.sheriffproof.option_thief": "Juga untuk Thief",
+ "uts.sheriffproof.log_header": "Tembakan yang ditolak ronde lalu (tanpa bukti kuat):",
+ "uts.taskcompass.option_name": "Kompas Tugas"
 }

@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "次へ(あと{0}件)",
  "uts.whatsnew.close": "OK",
  "uts.whatsnew.open": "GitHubで全文を見る",
- "uts.sabotagetuning.show_cooldown_seconds": "サボタージュのクールダウンを秒数で表示"
+ "uts.sabotagetuning.show_cooldown_seconds": "サボタージュのクールダウンを秒数で表示",
+ "uts.sheriffproof.option_name": "最初の会議前のSheriffには確証が必要",
+ "uts.sheriffproof.option_cooldown": "拒否された射撃後のクールダウン",
+ "uts.sheriffproof.refused": "1ラウンド目：確証（キル、変身など）を目撃した相手しか撃てません。",
+ "uts.sheriffproof.option_thief": "Thiefにも適用",
+ "uts.sheriffproof.log_header": "前ラウンドで拒否された射撃（確証なし）：",
+ "uts.taskcompass.option_name": "タスクコンパス"
 }

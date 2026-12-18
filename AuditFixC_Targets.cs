@@ -22,6 +22,37 @@ namespace UsefulTORStuff {
             }
         }
 
+        // Zweite Stufe (16.12.2026): der Prefix auf checkArmored oben laeuft nicht verlaesslich (gemessen: in einer
+        // frischen Runde gar nicht). Kam der Schuss des Sheriffs auf den geruesteten Spy deshalb als PerformKill
+        // durch, bricht hier die Ruestung so, wie TOR es selbst getan haette. Lief der Prefix, steht hier schon
+        // BlankKill und nichts passiert.
+        [HarmonyPatch(typeof(Helpers), nameof(Helpers.checkMuderAttempt))]
+        private static class SpyArmorKillCheck {
+            private static byte? breakArmorId;
+
+            [HarmonyPriority(Priority.Low)]
+            private static void Postfix(ref MurderAttemptResult __result, PlayerControl killer, PlayerControl target) {
+                try {
+                    if (__result != MurderAttemptResult.PerformKill || killer == null || target == null) return;
+                    if (Sheriff.sheriff == null || killer.PlayerId != Sheriff.sheriff.PlayerId) return;
+                    if (target != Spy.spy || !Sheriff.spyCanDieToSheriff) return;
+                    if (Armored.armored == null || Armored.armored != target || Armored.isBrokenArmor) return;
+                    // TORs Normalfall deckt schon alles, was der Sheriff ohnehin toeten darf.
+                    if ((Helpers.isEvil(target) && Sheriff.canKillNeutrals) || Helpers.isKiller(target)) return;
+                    // CustomRPC ist in TOR intern: den Wert von BreakArmor einmal per Reflection holen.
+                    breakArmorId ??= (byte)Convert.ToInt32(Enum.Parse(TorType.Get("TheOtherRoles.CustomRPC"), "BreakArmor"));
+                    var writer = AmongUsClient.Instance.StartRpcImmediately(PlayerControl.LocalPlayer.NetId,
+                        breakArmorId.Value, Hazel.SendOption.Reliable, -1);
+                    AmongUsClient.Instance.FinishRpcImmediately(writer);
+                    RPCProcedure.breakArmor();
+                    if (killer == PlayerControl.LocalPlayer) target.ShowFailedMurder();
+                    __result = MurderAttemptResult.BlankKill;
+                } catch (Exception e) {
+                    UsefulTORStuffPlugin.Logger?.LogWarning($"[AuditFixC] spy armor kill check failed: {e.Message}");
+                }
+            }
+        }
+
         // Audit 16.11. TOR-022: Nur die obere Indexgrenze im verwalteten TOR-Code ersetzen.
         [HarmonyPatch(typeof(TheOtherRoles.Patches.PlayerControlFixedUpdatePatch), "setTarget")]
         private static class LongKillDistance {

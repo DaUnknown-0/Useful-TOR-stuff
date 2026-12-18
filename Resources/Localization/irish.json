@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Ar aghaidh ({0} eile)",
  "uts.whatsnew.close": "Tuigim",
  "uts.whatsnew.open": "Nótaí iomlána ar GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Taispeáin Soicindí Fuaraithe Sabaitéireachta"
+ "uts.sabotagetuning.show_cooldown_seconds": "Taispeáin Soicindí Fuaraithe Sabaitéireachta",
+ "uts.sheriffproof.option_name": "Teastaíonn cruthúnas daingean ón Sheriff roimh an gcéad chruinniú",
+ "uts.sheriffproof.option_cooldown": "Am fuaraithe tar éis urchar diúltaithe",
+ "uts.sheriffproof.refused": "An chéad bhabhta: ní féidir leat lámhach ach ar dhuine a chonaic tú le cruthúnas daingean (marú, athrú crutha agus a leithéid).",
+ "uts.sheriffproof.option_thief": "Don Thief freisin",
+ "uts.sheriffproof.log_header": "Urchair dhiúltaithe an babhta seo caite (gan cruthúnas daingean):",
+ "uts.taskcompass.option_name": "Compás Tascanna"
 }

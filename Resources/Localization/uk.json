@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Далі (ще {0})",
  "uts.whatsnew.close": "Зрозуміло",
  "uts.whatsnew.open": "Усі нотатки на GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Показувати секунди перезарядки саботажу"
+ "uts.sabotagetuning.show_cooldown_seconds": "Показувати секунди перезарядки саботажу",
+ "uts.sheriffproof.option_name": "Sheriff потрібен вагомий доказ до першої наради",
+ "uts.sheriffproof.option_cooldown": "Перезарядка після відхиленого пострілу",
+ "uts.sheriffproof.refused": "Перший раунд: стріляти можна лише в того, кого ти бачив із вагомим доказом (вбивство, перевтілення тощо).",
+ "uts.sheriffproof.option_thief": "Також для Thief",
+ "uts.sheriffproof.log_header": "Відхилені постріли минулого раунду (без вагомого доказу):",
+ "uts.taskcompass.option_name": "Компас завдань"
 }

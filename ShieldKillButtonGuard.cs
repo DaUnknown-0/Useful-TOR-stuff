@@ -43,7 +43,15 @@ namespace UsefulTORStuff {
                     if (target == null) return;
                     bool shield = ShieldPeaceGate.IsKillProtected(target.PlayerId);
                     bool mini = !shield && MultiModifiers.IsYoungExtraMini(target);
-                    if (!shield && !mini) return;
+                    if (!shield && !mini) {
+                        // Extra Armored (16.12.2026): only when the hook on checkMuderAttempt is gone,
+                        // and only for a click TOR's prefix would act on.
+                        if (__instance.isActiveAndEnabled && !__instance.isCoolingDown && PlayerControl.LocalPlayer != null
+                            && PlayerControl.LocalPlayer.Data != null && !PlayerControl.LocalPlayer.Data.IsDead
+                            && PlayerControl.LocalPlayer.CanMove && MultiModifiers.BlockAtKillButton(target))
+                            __instance.currentTarget = null;
+                        return;
+                    }
                     __instance.currentTarget = null;
                     if (Time.realtimeSinceStartup - lastLogAt >= 2f) {
                         lastLogAt = Time.realtimeSinceStartup;

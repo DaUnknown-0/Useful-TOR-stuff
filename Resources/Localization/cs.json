@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Další (ještě {0})",
  "uts.whatsnew.close": "Rozumím",
  "uts.whatsnew.open": "Všechny poznámky na GitHubu",
- "uts.sabotagetuning.show_cooldown_seconds": "Zobrazit sekundy přebíjení sabotáže"
+ "uts.sabotagetuning.show_cooldown_seconds": "Zobrazit sekundy přebíjení sabotáže",
+ "uts.sheriffproof.option_name": "Sheriff potřebuje před první poradou pádný důkaz",
+ "uts.sheriffproof.option_cooldown": "Přebíjení po odmítnutém výstřelu",
+ "uts.sheriffproof.refused": "První kolo: smíš střílet jen na někoho, u koho jsi viděl pádný důkaz (kill, morph a podobně).",
+ "uts.sheriffproof.option_thief": "Také pro Thiefa",
+ "uts.sheriffproof.log_header": "Odmítnuté výstřely v minulém kole (bez pádného důkazu):",
+ "uts.taskcompass.option_name": "Kompas úkolů"
 }

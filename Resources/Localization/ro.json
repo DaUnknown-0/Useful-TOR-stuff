@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Următorul (încă {0})",
  "uts.whatsnew.close": "Am înțeles",
  "uts.whatsnew.open": "Notele complete pe GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Afișează secundele de reîncărcare a sabotajului"
+ "uts.sabotagetuning.show_cooldown_seconds": "Afișează secundele de reîncărcare a sabotajului",
+ "uts.sheriffproof.option_name": "Sheriff are nevoie de o dovadă clară înainte de prima ședință",
+ "uts.sheriffproof.option_cooldown": "Timp de reîncărcare după o împușcătură refuzată",
+ "uts.sheriffproof.refused": "Prima rundă: poți trage doar în cineva pe care l-ai văzut cu o dovadă clară (un kill, o transformare și altele asemenea).",
+ "uts.sheriffproof.option_thief": "Și pentru Thief",
+ "uts.sheriffproof.log_header": "Împușcături refuzate runda trecută (fără dovadă clară):",
+ "uts.taskcompass.option_name": "Busola sarcinilor"
 }

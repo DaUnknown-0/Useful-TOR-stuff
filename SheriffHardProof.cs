@@ -240,32 +240,31 @@ namespace UsefulTORStuff {
             return !PhysicsHelpers.AnythingBetween(eye, pos, Constants.ShadowMask, false);
         }
 
+        // Every read sits inside the try: a short or empty payload must not escape to the dispatcher (ModSelfTest wire check).
         private static void HandleModuleRpc(Hazel.MessageReader reader) {
-            byte sub = reader.ReadByte();
-            if (sub == SubRefused) {
-                byte target = reader.ReadByte();
-                byte role = reader.ReadByte();
-                try {
+            try {
+                byte sub = reader.ReadByte();
+                if (sub == SubRefused) {
+                    byte target = reader.ReadByte();
+                    byte role = reader.ReadByte();
                     var sender = UTSRpc.Sender;
                     if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost || sender == null) return;
                     // only a real shooter's own report: the Sheriff for role 0, the Thief for role 1
                     var expected = role == RoleThief ? Thief.thief : Sheriff.sheriff;
                     if (expected == null || expected.PlayerId != sender.PlayerId) return;
                     RecordRefusal(sender, Helpers.playerById(target), role);
-                } catch { }
-                return;
-            }
-            if (sub != SubLoverSaw) return;
-            byte offender = reader.ReadByte();
-            try {
+                    return;
+                }
+                if (sub != SubLoverSaw) return;
+                byte offender = reader.ReadByte();
                 if (!RuleActive()) return;
                 var lp = PlayerControl.LocalPlayer;
-                var sender = UTSRpc.Sender;
-                if (!IsShooter(lp) || sender == null) return;
+                var lover = UTSRpc.Sender;
+                if (!IsShooter(lp) || lover == null) return;
                 // only the shooter's own Lover may vouch, never for the shooter himself
-                if (PartnerOf(lp)?.PlayerId != sender.PlayerId || offender == lp.PlayerId) return;
+                if (PartnerOf(lp)?.PlayerId != lover.PlayerId || offender == lp.PlayerId) return;
                 if (caught.Add(offender))
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] the Lover {sender.Data?.PlayerName} saw proof against player {offender}.");
+                    UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] the Lover {lover.Data?.PlayerName} saw proof against player {offender}.");
             } catch { }
         }
 

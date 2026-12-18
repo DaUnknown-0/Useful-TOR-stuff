@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Avanti (altri {0})",
  "uts.whatsnew.close": "Ok",
  "uts.whatsnew.open": "Note complete su GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Mostra i secondi di ricarica dei sabotaggi"
+ "uts.sabotagetuning.show_cooldown_seconds": "Mostra i secondi di ricarica dei sabotaggi",
+ "uts.sheriffproof.option_name": "Lo Sheriff ha bisogno di una prova certa prima del primo meeting",
+ "uts.sheriffproof.option_cooldown": "Ricarica dopo un colpo rifiutato",
+ "uts.sheriffproof.refused": "Primo round: puoi sparare solo a chi hai visto con una prova certa (un kill, una trasformazione e simili).",
+ "uts.sheriffproof.option_thief": "Anche per il Thief",
+ "uts.sheriffproof.log_header": "Colpi rifiutati nell'ultimo round (nessuna prova certa):",
+ "uts.taskcompass.option_name": "Bussola delle task"
 }

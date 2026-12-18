@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Nästa ({0} till)",
  "uts.whatsnew.close": "Uppfattat",
  "uts.whatsnew.open": "Alla anteckningar på GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Visa sabotagets nedkylning i sekunder"
+ "uts.sabotagetuning.show_cooldown_seconds": "Visa sabotagets nedkylning i sekunder",
+ "uts.sheriffproof.option_name": "Sheriff behöver hårda bevis före första mötet",
+ "uts.sheriffproof.option_cooldown": "Nedkylning efter ett nekat skott",
+ "uts.sheriffproof.refused": "Första rundan: du får bara skjuta någon du sett med hårda bevis (ett kill, en förvandling och liknande).",
+ "uts.sheriffproof.option_thief": "Även för Thief",
+ "uts.sheriffproof.log_header": "Nekade skott förra rundan (inga hårda bevis):",
+ "uts.taskcompass.option_name": "Uppgiftskompass"
 }

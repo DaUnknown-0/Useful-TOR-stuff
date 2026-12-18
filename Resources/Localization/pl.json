@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Dalej (jeszcze {0})",
  "uts.whatsnew.close": "Jasne",
  "uts.whatsnew.open": "Pełne notatki na GitHubie",
- "uts.sabotagetuning.show_cooldown_seconds": "Pokaż sekundy odnowienia sabotażu"
+ "uts.sabotagetuning.show_cooldown_seconds": "Pokaż sekundy odnowienia sabotażu",
+ "uts.sheriffproof.option_name": "Sheriff potrzebuje twardego dowodu przed pierwszym spotkaniem",
+ "uts.sheriffproof.option_cooldown": "Odnowienie po odrzuconym strzale",
+ "uts.sheriffproof.refused": "Pierwsza runda: możesz strzelać tylko do kogoś, kogo widziałeś przy twardym dowodzie (kill, przemiana i podobne).",
+ "uts.sheriffproof.option_thief": "Także dla Thiefa",
+ "uts.sheriffproof.log_header": "Odrzucone strzały w ostatniej rundzie (brak twardego dowodu):",
+ "uts.taskcompass.option_name": "Kompas zadań"
 }

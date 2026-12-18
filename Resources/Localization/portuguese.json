@@ -1440,5 +1440,11 @@
  "uts.whatsnew.next": "Seguinte (mais {0})",
  "uts.whatsnew.close": "Percebido",
  "uts.whatsnew.open": "Notas completas no GitHub",
- "uts.sabotagetuning.show_cooldown_seconds": "Mostrar segundos de recarga da sabotagem"
+ "uts.sabotagetuning.show_cooldown_seconds": "Mostrar segundos de recarga da sabotagem",
+ "uts.sheriffproof.option_name": "O Sheriff precisa de prova concreta antes da primeira reunião",
+ "uts.sheriffproof.option_cooldown": "Tempo de recarga após um tiro recusado",
+ "uts.sheriffproof.refused": "Primeira ronda: só podes disparar contra alguém que viste com prova concreta (um kill, um morph e afins).",
+ "uts.sheriffproof.option_thief": "Também para o Thief",
+ "uts.sheriffproof.log_header": "Tiros recusados na última ronda (sem prova concreta):",
+ "uts.taskcompass.option_name": "Bússola de tarefas"
 }

@@ -36,13 +36,28 @@ namespace UsefulTORStuff {
 
         [HarmonyPatch(typeof(Helpers), nameof(Helpers.checkMuderAttempt))]
         static class SelfCheckFlagPatch {
+            // Second stage (16.12.2026): the prefix on checkArmored below is not reliable (measured: in
+            // a fresh round it does not run). So for the length of a self-probe TOR's own armor holder
+            // is taken out of sight here, on the hook that is known to run, and put back afterwards.
+            // checkArmored then finds no armor to break, whether its own prefix runs or not.
+            private static PlayerControl parkedArmored;
+
             public static void Prefix(PlayerControl killer, PlayerControl target) {
                 InSelfCheck = killer != null && target != null && killer.PlayerId == target.PlayerId;
+                if (InSelfCheck && parkedArmored == null && Armored.armored != null && Armored.armored == target
+                    && !Armored.isBrokenArmor) {
+                    parkedArmored = Armored.armored;
+                    Armored.armored = null;
+                }
             }
             // Finalizer (not postfix): must reset even if the original throws, or a stale flag
             // would skip a real armor check later.
             public static void Finalizer() {
                 InSelfCheck = false;
+                if (parkedArmored != null) {
+                    if (Armored.armored == null) Armored.armored = parkedArmored;
+                    parkedArmored = null;
+                }
             }
         }
 
