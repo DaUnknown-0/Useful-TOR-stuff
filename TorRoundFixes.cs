@@ -3,7 +3,8 @@
 // Based on The Other Roles (https://github.com/TheOtherRolesAU/TheOtherRoles), GPL-3.0.
 
 /*
- * TorRoundFixes - three silent behavioural bugfixes in TOR itself (AUDIT-2026-08-15). Unlike
+ * TorRoundFixes - silent behavioural bugfixes in TOR itself (AUDIT-2026-08-15; no. 4, the repeated
+ * version handshake, added 19.12.2026 and documented at its class). Unlike
  * TorNullGuards these do not crash or freeze anything; they just make the round play out
  * differently from what TOR's own documented behaviour promises. All three are option-less and
  * NOT behind UTSGate: they only restore TOR's own stated intent, so there is nothing to gate.
@@ -155,6 +156,52 @@ namespace UsefulTORStuff {
                     }
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[TorRoundFixes] end-screen disconnect fix failed: {e}");
+                }
+            }
+        }
+
+        // ── 4) TOR's version handshake gets two more chances before TOR's 10 s kick ────────────
+        // TOR sends its handshake once on lobby entry and once per join. A single lost or refused
+        // copy (report 18.12.: a guest re-entering the lobby) leaves the guest without the host's
+        // entry, and TOR then kicks him after 10 s with "The host has no or a different version".
+        // Every client with this mod repeats its own handshake 2.5 s and 6 s after entering the
+        // lobby or after somebody joins. The receiver only writes a dictionary entry, so a duplicate
+        // changes nothing; the host's repeat alone already rescues guests on older builds.
+        static class TorHandshakeReshare {
+            private static readonly float[] Delays = { 2.5f, 6f };
+            private static float armedAt = -1f;
+            private static int next;
+
+            private static void Arm() {
+                armedAt = UnityEngine.Time.realtimeSinceStartup;
+                next = 0;
+            }
+
+            [HarmonyPatch(typeof(GameStartManager), nameof(GameStartManager.Start))]
+            static class ArmOnLobbyStart {
+                public static void Postfix() => Arm();
+            }
+
+            [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnPlayerJoined))]
+            static class ArmOnJoin {
+                public static void Postfix() => Arm();
+            }
+
+            [HarmonyPatch(typeof(GameStartManager), nameof(GameStartManager.Update))]
+            static class Tick {
+                public static void Postfix() {
+                    if (armedAt < 0f || next >= Delays.Length) return;
+                    if (UnityEngine.Time.realtimeSinceStartup - armedAt < Delays[next]) return;
+                    next++;
+                    try {
+                        var client = AmongUsClient.Instance;
+                        if (client == null || PlayerControl.LocalPlayer == null) return;
+                        if (client.GameState != InnerNet.InnerNetClient.GameStates.Joined) return;
+                        Helpers.shareGameVersion();
+                    } catch (Exception e) {
+                        next = Delays.Length;
+                        UsefulTORStuffPlugin.Logger?.LogWarning($"[TorRoundFixes] handshake repeat failed: {e.Message}");
+                    }
                 }
             }
         }
