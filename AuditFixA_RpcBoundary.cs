@@ -15,6 +15,7 @@ namespace UsefulTORStuff {
         private static readonly Type rpcType = TorType.Get("TheOtherRoles.CustomRPC");
         private static readonly Dictionary<byte, string> names = Enum.GetValues(rpcType).Cast<object>()
             .ToDictionary(x => Convert.ToByte(x), x => Enum.GetName(rpcType, x));
+        private static readonly byte HandshakeCallId = names.FirstOrDefault(x => x.Value == "VersionHandshake").Key;
         private static readonly HashSet<byte> garlicPlaced = new();
         private static readonly Dictionary<string, float> acceptedAt = new();
         private static readonly HashSet<byte> meetingShots = new();
@@ -108,7 +109,11 @@ namespace UsefulTORStuff {
                 if (!__state) return true;
                 byte incoming = callId;
                 try {
-                    if (__instance == null || __instance.Data == null || AmongUsClient.Instance == null)
+                    // Der Versions-Handshake braucht kein Data: er kommt beim Lobby-Eintritt oft an, bevor das
+                    // Spielerinfo-Objekt des Absenders verknüpft ist. Ihn hier zu verwerfen hiess für Gäste
+                    // "Host hat keine oder eine andere TOR-Version" und nach 10 s Rauswurf (Bericht 18.12.).
+                    bool handshake = callId == HandshakeCallId;
+                    if (__instance == null || AmongUsClient.Instance == null || (__instance.Data == null && !handshake))
                         throw new FormatException("Absender fehlt");
                     var data = new AuditFixA_Payload(reader);
                     bool valid = names.TryGetValue(callId, out string name)
@@ -173,7 +178,11 @@ namespace UsefulTORStuff {
                 case "VersionHandshake": {
                     d.Skip(3); float timer = d.Float(); uint owner = d.Packed();
                     if (d.Remaining != 0) d.Skip(17);
-                    return owner == sender.OwnerId && (host || timer < 0);
+                    // Nur Format und Eigentümer. Die frühere Bedingung (host || timer < 0) hing an HostId und
+                    // konnte beim Lobby-Wiedereintritt den Handshake des echten Hosts verwerfen; der Gast wurde
+                    // dann von TOR nach 10 s hinausgeworfen. Ein falscher Timer eines Gastes ändert bei anderen
+                    // nur die Anzeige des Lobby-Countdowns, ein verworfener Handshake kostet dagegen den Platz.
+                    return owner == sender.OwnerId && !float.IsNaN(timer);
                 }
                 case "StopStart": a = d.Byte(); return a == sender.PlayerId && CustomOptionHolder.anyPlayerCanStopStart.getBool();
                 case "DraftModePickOrder": {
