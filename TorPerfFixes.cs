@@ -144,30 +144,47 @@ namespace UsefulTORStuff {
         }
 
         // ── 2) MushroomSabotageActive must not reallocate the task array every call ────────────
+        // 2026-12-22: the answer no longer comes from TOR's ToArray().Any() at all (a wrapper per task): the task list is
+        // read in place, once per frame. TorFrameDiet's copies ask here directly, everything else through the prefix.
+        private static int mushroomFrame = int.MinValue;
+        private static bool mushroomValue;
+        private static readonly int taskTypeOffset = (int)IL2CPP.il2cpp_field_get_offset(
+            IL2CPP.GetIl2CppField(Il2CppClassPointerStore<PlayerTask>.NativeClassPtr, "TaskType"));
+
+        private static unsafe bool TryMushroom(out bool active) {
+            int f = Time.frameCount;
+            active = mushroomValue;
+            if (f == mushroomFrame) return true;
+            var me = Fast.Me;
+            var tasks = Fast.Alive(me) ? me.myTasks : null;
+            if (tasks == null) return false;                       // TOR's own code throws here, let it
+            var list = tasks.Pointer;                              // List<T>: object header, _items, _size
+            var items = *(IntPtr*)(list + 2 * IntPtr.Size);
+            int size = *(int*)(list + 3 * IntPtr.Size);
+            active = false;
+            for (int i = 0; i < size && !active; i++) {
+                var t = *(IntPtr*)(items + (4 + i) * IntPtr.Size);
+                active = t != IntPtr.Zero && *(TaskTypes*)(t + taskTypeOffset) == TaskTypes.MushroomMixupSabotage;
+            }
+            mushroomFrame = f;
+            mushroomValue = active;
+            return true;
+        }
+        public static bool MushroomActive() => TryMushroom(out bool on) ? on : Helpers.MushroomSabotageActive();
+
         [HarmonyPatch(typeof(Helpers), nameof(Helpers.MushroomSabotageActive))]
         static class MushroomSabotageActiveCachePatch {
-            private static int cachedFrame = int.MinValue;
-            private static bool cachedResult;
-
             public static bool Prefix(ref bool __result) {
-                try {
-                    if (Time.frameCount != cachedFrame) return true; // stale/unset - let the original run
-                    __result = cachedResult;
-                    return false;
-                } catch (Exception e) {
-                    UsefulTORStuffPlugin.Logger?.LogError($"[TorPerfFixes] MushroomSabotageActive cache read failed: {e}");
+                try { return !TryMushroom(out __result); }
+                catch (Exception e) {
+                    UsefulTORStuffPlugin.Logger?.LogError($"[TorPerfFixes] MushroomSabotageActive read failed: {e}");
                     return true;
                 }
             }
 
-            public static void Postfix(bool __result) {
-                cachedFrame = Time.frameCount;
-                cachedResult = __result;
-            }
-
             // No round-state here (Regel 2 exempts a single-frame buffer), but a lobby switch must
             // never let a value computed for a different session's PlayerControl.LocalPlayer live on.
-            public static void ResetOnLobbyJoin() => cachedFrame = int.MinValue;
+            public static void ResetOnLobbyJoin() => mushroomFrame = int.MinValue;
         }
 
         // ── 3) RoleInfo.GetRolesString must not be rebuilt twice per player every fixed tick ───
@@ -191,7 +208,7 @@ namespace UsefulTORStuff {
                                       ref string __result, out bool __state) {
                 __state = false;
                 try {
-                    if (p == null) return true; // let the original handle it exactly as before
+                    if (Fast.Dead(p)) return true; // let the original handle it exactly as before
 
                     var key = (p.PlayerId, useColors, showModifier, suppressGhostInfo);
                     if (cache.TryGetValue(key, out var entry) && Time.time - entry.time < Ttl) {
@@ -210,7 +227,7 @@ namespace UsefulTORStuff {
                                        string __result, bool __state) {
                 try {
                     if (__state) return; // cache hit, not a real computation - leave the TTL alone
-                    if (p == null) return;
+                    if (Fast.Dead(p)) return;
                     cache[(p.PlayerId, useColors, showModifier, suppressGhostInfo)] = (__result, Time.time);
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[TorPerfFixes] GetRolesString cache write failed: {e}");
@@ -313,7 +330,8 @@ namespace UsefulTORStuff {
             private static readonly AccessTools.FieldRef<CustomButton, Action> fInitialOnClick = AccessTools.FieldRefAccess<CustomButton, Action>("InitialOnClick");
             private static readonly AccessTools.FieldRef<CustomButton, Action> fOnMeetingEnds = AccessTools.FieldRefAccess<CustomButton, Action>("OnMeetingEnds");
             private static readonly AccessTools.FieldRef<CustomButton, Action> fOnEffectEnds = AccessTools.FieldRefAccess<CustomButton, Action>("OnEffectEnds");
-            private static int released;
+            private static int released, looked, turn;
+            private static CustomButton lookedLast;
 
             public static IEnumerable<MethodBase> TargetMethods() {
                 yield return AccessTools.Method(typeof(CustomButton), nameof(CustomButton.HudUpdate));
@@ -323,7 +341,12 @@ namespace UsefulTORStuff {
             [HarmonyPriority(Priority.First)]
             public static void Prefix() {
                 var list = CustomButton.buttons;
-                if (list == null) return;
+                if (list == null || list.Count == 0) return;
+                // A HUD dies with its scene, and the next one brings new buttons: look then, and every 16th time.
+                var newest = list[list.Count - 1];
+                if (list.Count == looked && ReferenceEquals(newest, lookedLast) && (++turn & 15) != 0) return;
+                looked = list.Count;
+                lookedLast = newest;
                 for (int i = 0; i < list.Count; i++) {
                     var b = list[i];
                     if (b == null || ReferenceEquals(b.hudManager, null) && ReferenceEquals(b.actionButtonGameObject, null)) continue;

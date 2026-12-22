@@ -110,12 +110,12 @@ namespace UsefulTORStuff {
 
         private static bool Active() {
             try {
+                if (Invert.invert == null || Invert.invert.Count == 0 || Invert.meetings <= 0) return false;
                 if (Option == null || !UTSGate.Bool(Option)) return false;
-                if (Invert.invert == null || Invert.meetings <= 0) return false;
-                var lp = PlayerControl.LocalPlayer;
-                if (lp == null || lp.Data == null || lp.Data.IsDead) return false;
+                var lp = Now.Me;
+                if (Now.MyData == null || Now.IAmDead) return false;
                 for (int i = 0; i < Invert.invert.Count; i++)
-                    if (Invert.invert[i] != null && Invert.invert[i].PlayerId == lp.PlayerId) return true;
+                    if (Fast.Alive(Invert.invert[i]) && Invert.invert[i].PlayerId == lp.PlayerId) return true;
                 return false;
             } catch { return false; }
         }
@@ -124,10 +124,13 @@ namespace UsefulTORStuff {
         static class HudUpdatePatch {
             public static void Postfix(HudManager __instance) {
                 try {
+                    // Off and not shown: nothing to build and nothing to switch off. That is every frame of a round
+                    // without this modifier; the overlay is made when it is first needed.
+                    bool active = Active();
+                    if (!active && !lastActive) return;
                     EnsureMaterial();
                     if (invertMaterial == null) return;
 
-                    bool active = Active();
                     if (active != lastActive) {
                         lastActive = active;
                         UsefulTORStuffPlugin.Logger?.LogInfo(
@@ -155,9 +158,9 @@ namespace UsefulTORStuff {
                     if (overlay == null) return;
 
                     if (active) {
-                        overlay.enabled = true;
-                        if (!overlay.gameObject.activeSelf) overlay.gameObject.SetActive(true);
-                    } else if (overlay.gameObject.activeSelf) {
+                        Fast.SetEnabled(overlay, true);
+                        Fast.SetActive(overlay.gameObject, true);
+                    } else if (Fast.ActiveSelf(overlay.gameObject)) {
                         overlay.enabled = false;
                         overlay.gameObject.SetActive(false);
                     }

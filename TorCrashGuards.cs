@@ -360,7 +360,7 @@ namespace UsefulTORStuff {
                     if (playersOnMap == null) return;
                     for (int i = playersOnMap.Count - 1; i >= 0; i--) {
                         byte playerId = playersOnMap[i];
-                        bool ownerGone = Helpers.playerById(playerId) == null;
+                        bool ownerGone = Fast.ById(playerId) == null;
                         bool tracked = trapMap.Contains(playerId);
                         if (!ownerGone && tracked) continue;
                         // Either the trapped player disconnected (TOR instantiates a HerePoint

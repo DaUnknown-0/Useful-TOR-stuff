@@ -189,7 +189,7 @@ namespace UsefulTORStuff {
 
         /// <summary>Host: change a value through TOR, the way TOR's own plus and minus buttons do.</summary>
         internal static void Step(CustomOption option, int dir) {
-            if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
+            if (!Fast.AmHost) return;
             if (option == null || option.id == 0 || option.selections == null || option.selections.Length == 0) return;
             bool hasRow = option.optionBehaviour != null;
             int sel = option.selection + dir;
@@ -222,7 +222,7 @@ namespace UsefulTORStuff {
         private static StringOption field;
         internal static bool Dirty;
 
-        internal static bool Visible => Tab != null && Tab.activeInHierarchy;
+        internal static bool Visible => Tab != null && Fast.ActiveInHierarchy(Tab);
 
         [HarmonyPatch(typeof(GameSettingMenu), nameof(GameSettingMenu.Start))]
         private static class StartPatch {
@@ -355,7 +355,7 @@ namespace UsefulTORStuff {
             Dirty = false;
             Clear();
             var groups = SettingsSearch.Find(out int total);
-            bool host = AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
+            bool host = Fast.AmHost;
             float num = 1.5f;
             Header(UTSLocalization.Tr("uts.settingssearch.title"), num);
             num -= 0.63f;
@@ -405,7 +405,7 @@ namespace UsefulTORStuff {
         private static ViewSettingsInfoPanel field;
 
         internal static bool Visible =>
-            Pane != null && Pane.gameObject.activeInHierarchy && Pane.currentTab == Category;
+            Pane != null && Fast.ActiveInHierarchy(Pane.gameObject) && Pane.currentTab == Category;
 
         [HarmonyPatch(typeof(LobbyViewSettingsPane), nameof(LobbyViewSettingsPane.Update))]
         private static class UpdatePatch {
@@ -567,7 +567,7 @@ namespace UsefulTORStuff {
         // on the overview).
         internal static void Open() {
             try {
-                var info = LobbyInfoPane.Instance;
+                var info = LobbyInfoPane.InstanceExists ? LobbyInfoPane._instance : null;
                 if (Pane == null && info != null) Pane = info.LobbyViewSettingsPane;
                 if (Pane == null || !Pane.gameObject.activeInHierarchy) {
                     if (info == null) return;
@@ -612,7 +612,7 @@ namespace UsefulTORStuff {
         }
 
         [HideFromIl2Cpp]
-        private static bool ShouldShow() => LobbyScreen.Exists && AmongUsClient.Instance != null;
+        private static bool ShouldShow() => LobbyScreen.Exists && Fast.ClientUp;
 
         public void Update() {
             try {
@@ -675,7 +675,7 @@ namespace UsefulTORStuff {
 
         [HideFromIl2Cpp]
         private static bool ChatOpen() {
-            try { var hud = HudManager.Instance; return hud != null && hud.Chat != null && hud.Chat.IsOpenOrOpening; }
+            try { var hud = Fast.Hud; return hud != null && hud.Chat != null && hud.Chat.IsOpenOrOpening; }
             catch { return false; }
         }
 
@@ -695,7 +695,7 @@ namespace UsefulTORStuff {
             float until = Time.unscaledTime + 4f;     // the menu's Start builds every TOR row in one frame: give it time
             while (Time.unscaledTime < until) {
                 yield return null;
-                if (SettingsSearchEdit.Menu != null && SettingsSearchEdit.Menu.gameObject.activeInHierarchy && SettingsSearchEdit.Tab != null) {
+                if (SettingsSearchEdit.Menu != null && Fast.ActiveInHierarchy(SettingsSearchEdit.Menu.gameObject) && SettingsSearchEdit.Tab != null) {
                     SettingsSearchEdit.Show();
                     yield break;
                 }
@@ -723,7 +723,7 @@ namespace UsefulTORStuff {
         [HideFromIl2Cpp]
         public void DiagOpenEdit() {
             try {
-                var info = LobbyInfoPane.Instance;
+                var info = LobbyInfoPane.InstanceExists ? LobbyInfoPane._instance : null;
                 info?.EditButton?.TryCast<PassiveButton>()?.OnClick?.Invoke();
             } catch (Exception e) { UsefulTORStuffPlugin.Logger?.LogWarning($"[SettingsSearch] diag edit: {e.Message}"); }
         }

@@ -129,7 +129,7 @@ namespace UsefulTORStuff {
         static class LobbyRunPatch {
             public static void Postfix() {
                 try {
-                    if (!pendingLobbyRun || !LobbyScreen.Exists || ShipStatus.Instance != null) return;
+                    if (!pendingLobbyRun || !LobbyScreen.Exists || Fast.ShipUp) return;
                     pendingLobbyRun = false;
                     RunAll("lobby after the game");
                     dropKnown = false;   // handled; the next call of resetVariables measures again

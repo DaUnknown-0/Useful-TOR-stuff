@@ -136,7 +136,7 @@ namespace UsefulTORStuff {
             if (Time.realtimeSinceStartup < nextTick) return;
             nextTick = Time.realtimeSinceStartup + 0.25f;
             try {
-                if (LobbyBehaviour.Instance == null) {
+                if (!Fast.LobbyUp) {
                     if (entries.Count > 0) entries.Clear();
                 } else {
                     float now = Time.realtimeSinceStartup;
@@ -151,12 +151,12 @@ namespace UsefulTORStuff {
 
         private static void Render() {
             if (entries.Count == 0) {
-                if (root != null && root.activeSelf) root.SetActive(false);
+                if (Fast.Shown(root)) root.SetActive(false);
                 return;
             }
             if (root == null) Build();
             if (root == null) return;
-            if (!root.activeSelf) root.SetActive(true);
+            if (!Fast.ActiveSelf(root)) root.SetActive(true);
             // below the "still on the end screen" card when the host sees both
             if (cardRect != null) cardRect.anchoredPosition = new Vector2(24, -250 - LobbyReturnWatch.VisibleHeight());
 
@@ -276,16 +276,16 @@ namespace UsefulTORStuff {
                 var host = UnityEngine.Object.FindObjectOfType<HostLocalGameButton>(true);
                 if (host == null) DiagLog("no HostLocalGameButton");
                 else {
-                    for (var tr = host.transform; tr != null; tr = tr.parent) if (!tr.gameObject.activeSelf) tr.gameObject.SetActive(true);
+                    for (var tr = host.transform; tr != null; tr = tr.parent) if (!Fast.ActiveSelf(tr.gameObject)) tr.gameObject.SetActive(true);
                     host.NetworkMode = NetworkModes.LocalGame;
                     host.OnClick();
                     DiagLog("hosting a local lobby");
                 }
             } catch (Exception e) { DiagLog("host failed: " + e.Message); }
             float t0 = Time.realtimeSinceStartup;
-            while (LobbyBehaviour.Instance == null && Time.realtimeSinceStartup - t0 < 45f) yield return null;
+            while (!Fast.LobbyUp && Time.realtimeSinceStartup - t0 < 45f) yield return null;
             yield return new WaitForSeconds(5f);
-            DiagLog($"lobby {(LobbyBehaviour.Instance != null)}");
+            DiagLog($"lobby {(Fast.LobbyUp)}");
 
             var before = new Dictionary<CustomOption, int>();
             // never the preset selector (id 0): switching it rewrites every option
@@ -314,7 +314,7 @@ namespace UsefulTORStuff {
             foreach (var kv in before) { try { kv.Key.updateSelection(kv.Value, false); } catch { } }
             DiagLog("options restored: " + string.Join(", ", before.Select(kv => $"{kv.Key.id}={kv.Key.selection}")));
             yield return new WaitForSeconds(9f);
-            DiagLog($"after 9 s: card {(root != null && root.activeSelf ? "still shown" : "gone")}, lines {entries.Count}");
+            DiagLog($"after 9 s: card {(Fast.Shown(root) ? "still shown" : "gone")}, lines {entries.Count}");
             DiagLog("done");
             yield return new WaitForSeconds(0.5f);
             Application.Quit();

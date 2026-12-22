@@ -31,7 +31,7 @@ namespace UsefulTORStuff {
         private static bool InLobby() {
             try {
                 var c = AmongUsClient.Instance;
-                return c != null && c.GameState == InnerNet.InnerNetClient.GameStates.Joined && LobbyBehaviour.Instance != null;
+                return c != null && c.GameState == InnerNet.InnerNetClient.GameStates.Joined && Fast.LobbyUp;
             } catch { return false; }
         }
 

@@ -108,7 +108,7 @@ namespace UsefulTORStuff {
         public void Update() {
             bool overlay = SettingsOverlayView.OverlayOpen();
             if (overlay) {
-                if (buttonRoot != null && buttonRoot.activeSelf) buttonRoot.SetActive(false);
+                if (Fast.Shown(buttonRoot)) buttonRoot.SetActive(false);
                 Close();
                 return;
             }
@@ -117,7 +117,7 @@ namespace UsefulTORStuff {
                 if (Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }
             }
             // Tab opens and closes the menu (not while the chat takes the keyboard)
-            if (buttonRoot != null && buttonRoot.activeSelf && Input.GetKeyDown(KeyCode.Tab) && !ChatOpen()) { Toggle(); return; }
+            if (Fast.Shown(buttonRoot) && Input.GetKeyDown(KeyCode.Tab) && !ChatOpen()) { Toggle(); return; }
 
             if (Time.realtimeSinceStartup < nextPoll) return;
             nextPoll = Time.realtimeSinceStartup + 0.5f;
@@ -130,7 +130,7 @@ namespace UsefulTORStuff {
             if (show && buttonRoot == null) BuildButton();
             Vector2 pos = UTSModSyncUI.LobbySlot(0);
             if (buttonRoot != null) {
-                if (buttonRoot.activeSelf != show) buttonRoot.SetActive(show);
+                if (Fast.ActiveSelf(buttonRoot) != show) buttonRoot.SetActive(show);
                 if (buttonRect != null) buttonRect.anchoredPosition = pos;
                 if (show) UpdateBadge();
             }
@@ -160,7 +160,7 @@ namespace UsefulTORStuff {
             if (badgeImage == null) return;
             int n = LobbyMenu.BadgeCount();
             bool show = n > 0 && menuRoot == null;
-            if (badgeImage.gameObject.activeSelf != show) badgeImage.gameObject.SetActive(show);
+            if (Fast.ActiveSelf(badgeImage.gameObject) != show) badgeImage.gameObject.SetActive(show);
             if (show) VanillaUI.SetText(badgeText, n > 9 ? "9+" : n.ToString());
         }
 

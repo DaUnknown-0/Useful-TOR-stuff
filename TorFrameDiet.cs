@@ -39,12 +39,25 @@
  *     ButtonLabelGuard, the Medic charges, MultiModifiers' mini age...) are run around the copy in Harmony's
  *     order: prefixes (a false one skips the body), body, postfixes, finalizers. Only patches whose parameters
  *     are __instance and/or __exception can be run this way; a method with any other patch (setTarget's
- *     __result patches, playerSizeUpdate's) keeps calling TOR's original, so no patch is ever skipped. Changed
+ *     __result patches) keeps calling TOR's original, so no patch is ever skipped. Changed
  *     patch lists are picked up at the next lobby join.
  *  4. TOR's two postfixes are swapped for ones of this file that call the copies, one priority step above
  *     TOR's so they keep their place in front of every postfix that used to run after them. If a copy throws
  *     repeatedly, TOR's own postfix is put back and that part of the diet stays off for the session.
  * Switch: [Performance] TOR Frame Diet (default on). Behaviour stays TOR's: the copies are TOR's IL.
+ *
+ * SECOND PASS (2026-12-22), on top of UnityFast.cs (engine functions by address):
+ *  - more calls inside the copies are cheap ones: LocalPlayer / MeetingHud / ExileController (no new wrapper per
+ *    read), PlayerControl.Data and RoleBehaviour.IsImpostor (once per frame), SetActive / enabled / sprite / colour /
+ *    material writes that would change nothing, GetKeyDown, and `foreach` over AllPlayerControls (il2cpp's
+ *    enumerator boxes itself and every MoveNext).
+ *  - CustomButton.HudUpdate is a loop of our own (TorButtonLoop): a button the local player cannot have costs a few
+ *    field reads instead of an Update.
+ *  - Name tags (text and colour) are written once per frame with the final result, see Draft.
+ *  - TOR's role line in the task list asks RoleInfo.getRoleInfoForPlayer every physics tick and the name colour every
+ *    frame, each with some 50 postfixes of the role mods behind it: 10 times a second, and at once when the task list
+ *    itself changes. The info texts under the names (updatePlayerInfo) run at the same pace, and at once when a
+ *    meeting opens or closes, the local player dies or the player list changes.
  */
 
 using System;
@@ -77,55 +90,213 @@ namespace UsefulTORStuff {
         // ================================================================================================
         // Cheap replacements (only the copies call these)
         // ================================================================================================
-        private static int frame;
         private static float deltaTime;
-        private static readonly Dictionary<IntPtr, (int f, bool v)> activeCache = new();
-        private static readonly Dictionary<IntPtr, (int f, Vector3 v)> posCache = new();
         private static readonly Dictionary<IntPtr, (float t, float max)> coolCache = new();
 
-        private static bool Gone(UnityEngine.Object o) => ReferenceEquals(o, null) || o.m_CachedPtr == IntPtr.Zero;
+        private static bool Gone(UnityEngine.Object o) => Fast.Dead(o);
 
         // Unity: two missing objects are equal, a missing one equals null, else identity (the native object).
-        public static bool Exists(UnityEngine.Object o) => !Gone(o);
-        public static bool Eq(UnityEngine.Object a, UnityEngine.Object b) {
-            bool an = Gone(a), bn = Gone(b);
-            if (an || bn) return an && bn;
-            return a.Pointer == b.Pointer;
-        }
+        public static bool Exists(UnityEngine.Object o) => Fast.Alive(o);
+        public static bool Eq(UnityEngine.Object a, UnityEngine.Object b) => ReferenceEquals(a, b) || Fast.Same(a, b);
         public static bool Neq(UnityEngine.Object a, UnityEngine.Object b) => !Eq(a, b);
         public static float DeltaTime() => deltaTime;
 
-        public static bool IsActiveAndEnabled(Behaviour b) {
-            var p = b.Pointer;
-            if (activeCache.TryGetValue(p, out var c) && c.f == frame) return c.v;
-            bool v = b.isActiveAndEnabled;
-            activeCache[p] = (frame, v);
-            return v;
-        }
-
-        public static Vector3 GetLocalPosition(Transform t) {
-            var p = t.Pointer;
-            if (posCache.TryGetValue(p, out var c) && c.f == frame) return c.v;
-            var v = t.localPosition;
-            posCache[p] = (frame, v);
-            return v;
-        }
-
+        public static bool IsActiveAndEnabled(Behaviour b) => Fast.ActiveAndEnabled(b);
+        public static Vector3 GetLocalPosition(Transform t) => Fast.LocalPosition(t);
         public static void SetLocalPosition(Transform t, Vector3 v) {
-            var p = t.Pointer;
-            if (posCache.TryGetValue(p, out var c) && c.f == frame && c.v == v) return;
+            var c = Fast.LocalPosition(t);
+            if (c.x == v.x && c.y == v.y && c.z == v.z) return;
             t.localPosition = v;
-            posCache[p] = (frame, v);
+        }
+
+        public static PlayerControl LocalPlayer() => Fast.Me;
+        public static MeetingHud MeetingInstance() => Fast.Meeting.Value;
+        public static ExileController ExileInstance() => Fast.Exile.Value;
+        public static bool KeyDown(KeyCode k) => FastInput.GetKeyDown(k);
+
+        // The same answer all frame long, but a method call each time.
+        private static readonly Dictionary<IntPtr, (int f, NetworkedPlayerInfo d)> dataCache = new();
+        private static readonly Dictionary<IntPtr, (int f, bool v)> impostorCache = new();
+
+        public static NetworkedPlayerInfo Data(PlayerControl p) {
+            var ptr = Fast.Ptr(p);
+            if (ptr == IntPtr.Zero) return p.Data;
+            int f = FastTime.frameCount;
+            if (dataCache.TryGetValue(ptr, out var c) && c.f == f) return c.d;
+            var d = p.Data;
+            if (Fast.Alive(d)) dataCache[ptr] = (f, d);
+            return d;
+        }
+
+        public static bool IsImpostor(RoleBehaviour r) {
+            var ptr = Fast.Ptr(r);
+            if (ptr == IntPtr.Zero) return r.IsImpostor;
+            int f = FastTime.frameCount;
+            if (impostorCache.TryGetValue(ptr, out var c) && c.f == f) return c.v;
+            bool v = r.IsImpostor;
+            if (impostorCache.Count > 256) impostorCache.Clear();
+            impostorCache[ptr] = (f, v);
+            return v;
+        }
+
+        // ---- name tags are written once per frame ----------------------------------------------------------
+        // TOR resets every name to plain white text and then colours and suffixes it again (role colour, lovers' heart,
+        // mini age...). The end result rarely changes, but TextMeshPro saw two writes per frame and rebuilt the text's
+        // mesh every frame, for the own name always. From the end of the button loop to the end of the HUD copy the
+        // writes go into drafts; what differs from the label then is written once.
+        private sealed class Draft {
+            internal TMPro.TMP_Text Label;
+            internal string Text;
+            internal Color Color;
+            internal bool HasText, HasColor;
+        }
+        private static readonly Dictionary<IntPtr, Draft> drafts = new();
+        private static readonly List<Draft> drafted = new();
+        private static bool drafting, draftsOk;
+
+        private static Draft DraftOf(TMPro.TMP_Text t, bool create) {
+            var p = Fast.Ptr(t);
+            if (p == IntPtr.Zero) return null;
+            if (!drafts.TryGetValue(p, out var d)) {
+                if (!create) return null;
+                drafts[p] = d = new Draft { Label = t };
+            }
+            if (create && !d.HasText && !d.HasColor) drafted.Add(d);
+            return d;
+        }
+        private static void WriteDrafts() {
+            if (!drafting) return;
+            drafting = false;
+            foreach (var d in drafted) {
+                try {
+                    if (Fast.Alive(d.Label)) {
+                        if (d.HasText) SetText(d.Label, d.Text);
+                        if (d.HasColor) SetGraphicColor(d.Label, d.Color);
+                    }
+                } finally { d.HasText = d.HasColor = false; d.Text = null; }
+            }
+            drafted.Clear();
+            if (drafts.Count > 64) drafts.Clear();       // labels of meetings and rounds gone by
+        }
+
+        public static string GetText(TMPro.TMP_Text t) => drafting && DraftOf(t, false) is { HasText: true } d ? d.Text : t.text;
+        // `GameOptionsManager.Instance.currentGameOptions.GameMode`, asked by every tick and several HUD helpers
+        private static IntPtr modeOf;
+        private static int modeAt = -1;
+        private static AmongUs.GameOptions.GameModes mode;
+        public static AmongUs.GameOptions.GameModes GameMode(AmongUs.GameOptions.IGameOptions o) {
+            int f = FastTime.frameCount;
+            if (modeAt != f || modeOf != o.Pointer) { mode = o.GameMode; modeOf = o.Pointer; modeAt = f; }
+            return mode;
+        }
+        private static GameOptionsManager optionsManager;
+        private static int optionsAt = -1;
+        public static GameOptionsManager OptionsManager() {
+            int f = FastTime.frameCount;
+            if (optionsAt != f) { optionsManager = GameOptionsManager.Instance; optionsAt = f; }
+            return optionsManager;
+        }
+
+        public static Color GetGraphicColor(UnityEngine.UI.Graphic g) =>
+            g is not TMPro.TMP_Text t ? g.color : drafting && DraftOf(t, false) is { HasColor: true } d ? d.Color : t.m_fontColor;
+        public static void SetGraphicColor(UnityEngine.UI.Graphic g, Color c) {
+            if (g is TMPro.TMP_Text t) {
+                if (drafting && DraftOf(t, true) is { } d) { d.Color = c; d.HasColor = true; return; }
+                var have = t.m_fontColor;
+                if (have.r == c.r && have.g == c.g && have.b == c.b && have.a == c.a) return;
+            }
+            g.color = c;
+        }
+
+        public static void MatFloat(Material m, string name, float v) => Fast.SetFloat(m, Fast.ShaderId(name), v);
+        public static void MatColor(Material m, string name, Color v) => Fast.SetColor(m, Fast.ShaderId(name), v);
+        public static bool MushroomActive() => TorPerfFixes.MushroomActive();
+
+        // foreach over an il2cpp List<PlayerControl>: reads the list's own array (the layout TOR's GetFastEnumerator uses)
+        public sealed unsafe class Players {
+            private readonly Il2CppSystem.Collections.Generic.List<PlayerControl> list;   // keeps the list alive
+            private readonly IntPtr ptr;
+            private int next;
+            internal PlayerControl Item;
+            internal Players(Il2CppSystem.Collections.Generic.List<PlayerControl> l) { list = l; ptr = l.Pointer; }
+            internal bool Next() {
+                var items = *(IntPtr*)(ptr + 2 * IntPtr.Size);
+                int size = *(int*)(ptr + 3 * IntPtr.Size);
+                if (items == IntPtr.Zero || next >= size) { Item = null; return false; }
+                var p = *(IntPtr*)(items + 4 * IntPtr.Size + next++ * IntPtr.Size);
+                Item = p == IntPtr.Zero ? null : Il2CppInterop.Runtime.Runtime.Il2CppObjectPool.Get<PlayerControl>(p);
+                return true;
+            }
+        }
+        public static Players PlayersOf(Il2CppSystem.Collections.Generic.List<PlayerControl> l) => new(l);
+        public static bool PlayersNext(Players e) => e.Next();
+        public static PlayerControl PlayersCurrent(Players e) => e.Item;
+
+        // ---- the slow questions behind the per-tick texts ---------------------------------------------------
+        private const float TextInterval = 0.1f;
+        private static readonly Dictionary<(IntPtr, bool), (float at, PlayerControl p, List<TheOtherRoles.RoleInfo> infos)> infoCache = new();
+
+        public static List<TheOtherRoles.RoleInfo> RoleInfos(PlayerControl p, bool showModifier) {
+            var ptr = Fast.Ptr(p);
+            if (ptr == IntPtr.Zero) return TheOtherRoles.RoleInfo.getRoleInfoForPlayer(p, showModifier);
+            float now = FastTime.realtimeSinceStartup;
+            if (infoCache.TryGetValue((ptr, showModifier), out var c) && now - c.at < TextInterval) return c.infos;
+            var infos = TheOtherRoles.RoleInfo.getRoleInfoForPlayer(p, showModifier);
+            infoCache[(ptr, showModifier)] = (now, p, infos);
+            return infos;
+        }
+
+        private static float descriptionAt = float.NegativeInfinity;
+        private static long descriptionTasks;
+        private static unsafe long TaskListMark(PlayerControl p) {
+            var l = p.myTasks;
+            if (l == null) return 0;
+            var ptr = l.Pointer;
+            var items = *(IntPtr*)(ptr + 2 * IntPtr.Size);
+            int size = *(int*)(ptr + 3 * IntPtr.Size);
+            long h = (long)ptr * 31 + size;
+            for (int i = 0; i < size; i++) h = h * 1000003 + (long)*(IntPtr*)(items + 4 * IntPtr.Size + i * IntPtr.Size);
+            return h;
+        }
+        public static void RefreshRoleDescription(PlayerControl p) {
+            float now = FastTime.realtimeSinceStartup;
+            if (now - descriptionAt < TextInterval && TaskListMark(p) == descriptionTasks) return;
+            descriptionAt = now;
+            TheOtherRoles.Helpers.refreshRoleDescription(p);
+            descriptionTasks = TaskListMark(p);
+        }
+
+        private static float infoTextAt = float.NegativeInfinity;
+        private static (IntPtr meeting, IntPtr me, bool dead, int players) infoTextFor;
+        private static bool InfoTextDue() {
+            var me = Fast.Me;
+            var state = (Fast.Meeting.Raw, Fast.Ptr(me), Fast.Alive(me) && Data(me)?.IsDead == true, PlayerCount());
+            float now = FastTime.realtimeSinceStartup;
+            if (state == infoTextFor && now - infoTextAt < TextInterval) return false;
+            infoTextFor = state;
+            infoTextAt = now;
+            return true;
+        }
+        private static unsafe int PlayerCount() {
+            var l = PlayerControl.AllPlayerControls;
+            return l == null ? 0 : *(int*)(l.Pointer + 3 * IntPtr.Size);
+        }
+
+        /// Role data of a finished round must not colour the first tenth of a second of the next one.
+        internal static void ForgetTexts() {
+            infoCache.Clear();
+            descriptionAt = infoTextAt = float.NegativeInfinity;
         }
 
         public static void SetText(TMPro.TMP_Text t, string s) {
-            if (s != null && string.Equals(t.text, s, StringComparison.Ordinal)) return;
+            if (drafting && DraftOf(t, true) is { } d) { d.Text = s; d.HasText = true; return; }
+            if (s != null && Fast.SaysText(t, s)) return;
             t.text = s;
         }
 
         public static void OverrideText(ActionButton b, string s) {
             var l = b.buttonLabelText;
-            if (!Gone(l) && s != null && string.Equals(l.text, s, StringComparison.Ordinal)) return;
+            if (!Gone(l) && s != null && Fast.SaysText(l, s)) return;
             b.OverrideText(s);
         }
 
@@ -136,17 +307,17 @@ namespace UsefulTORStuff {
             coolCache[p] = (timer, max);
         }
 
-        // HudUpdate's buttons.RemoveAll(item => item.actionButton == null), with the cheap test
-        private static readonly Predicate<CustomButton> deadButton = item => item == null || Gone(item.actionButton);
-        public static int RemoveDeadButtons(List<CustomButton> list, Predicate<CustomButton> ignored) => list.RemoveAll(deadButton);
-
         private static Il2CppSystem.Collections.Generic.List<PlayerControl> noPlayers;
         public static Il2CppSystem.Collections.Generic.List<PlayerControl> NoPlayers() {
             // never added to: only enumerated (reading Count every tick would box it)
             return noPlayers ??= new Il2CppSystem.Collections.Generic.List<PlayerControl>();
         }
 
-        private static void ClearCaches() { activeCache.Clear(); posCache.Clear(); coolCache.Clear(); }
+        private static void ClearCaches() {
+            drafts.Clear(); drafted.Clear(); drafting = false;
+            coolCache.Clear(); dataCache.Clear(); impostorCache.Clear(); TorButtonLoop.Forget();
+            ForgetTexts();
+        }
 
         // ================================================================================================
         // Copies and their dispatchers
@@ -160,6 +331,11 @@ namespace UsefulTORStuff {
             public Action<object, object[]>[] Post = Array.Empty<Action<object, object[]>>();
             public Func<object, Exception, object[], Exception>[] Fin = Array.Empty<Func<object, Exception, object[], Exception>>();
             public int StateSlots;                 // one per patch class that uses __state (Harmony shares it per class)
+            public Action<object> Run;             // Body for one boxed argument (Around makes no closure per call)
+            public object[] State;                 // the slots of the call that is running; null while they are in use
+            public bool InfoText;                  // updatePlayerInfo: paced by InfoTextDue
+            public bool IdleSkip;                  // CustomButton.Update with only patches known to ignore hidden buttons
+            public Action<CustomButton> Update;    // CustomButton.Update as the button loop calls it
             public bool Plain => Pre.Length == 0 && Post.Length == 0 && Fin.Length == 0;
         }
 
@@ -167,16 +343,22 @@ namespace UsefulTORStuff {
         private static readonly Dictionary<(Module, int), int> idOf = new();
 
         // Harmony's order around the body; `run` calls the copy (or nothing when a prefix said no).
-        private static void Around(Copy c, object inst, Action<object> run) {
+        private static void Around(Copy c, object inst, object arg, Action<object> run) {
             Exception ex = null;
-            var st = c.StateSlots > 0 ? new object[c.StateSlots] : null;
+            object[] st = null;
+            if (c.StateSlots > 0) {
+                st = c.State ?? new object[c.StateSlots];
+                c.State = null;                    // a button's click may run the same method again underneath
+                Array.Clear(st, 0, st.Length);
+            }
             try {
                 bool go = true;
                 for (int i = 0; i < c.Pre.Length; i++) if (!c.Pre[i](inst, st)) go = false;
-                if (go) run(inst);
+                if (go) run(arg);
                 for (int i = 0; i < c.Post.Length; i++) c.Post[i](inst, st);
             } catch (Exception e) { ex = e; }
             for (int i = 0; i < c.Fin.Length; i++) ex = c.Fin[i](inst, ex, st);
+            if (st != null) c.State = st;
             if (ex != null) ExceptionDispatchInfo.Capture(ex).Throw();
         }
 
@@ -184,8 +366,9 @@ namespace UsefulTORStuff {
         public static void D0(int id) {
             var c = copies[id];
             if (c.Body == null) { Invoke(c, null, null); return; }
+            if (c.InfoText && !InfoTextDue()) return;
             var body = (Action)c.Body;
-            if (c.Plain) body(); else Around(c, null, _ => body());
+            if (c.Plain) body(); else Around(c, null, null, c.Run);
         }
 
         // static void M(HudManager)
@@ -193,7 +376,7 @@ namespace UsefulTORStuff {
             var c = copies[id];
             if (c.Body == null) { Invoke(c, null, new object[] { h }); return; }
             var body = (Action<HudManager>)c.Body;
-            if (c.Plain) body(h); else Around(c, null, _ => body(h));
+            if (c.Plain) body(h); else Around(c, null, h, c.Run);
         }
 
         // static void M(PlayerControl)
@@ -201,7 +384,7 @@ namespace UsefulTORStuff {
             var c = copies[id];
             if (c.Body == null) { Invoke(c, null, new object[] { p }); return; }
             var body = (Action<PlayerControl>)c.Body;
-            if (c.Plain) body(p); else Around(c, null, _ => body(p));
+            if (c.Plain) body(p); else Around(c, null, p, c.Run);
         }
 
         // static void M(PlayerControl, Color)
@@ -209,7 +392,7 @@ namespace UsefulTORStuff {
             var c = copies[id];
             if (c.Body == null) { Invoke(c, null, new object[] { p, col }); return; }
             var body = (Action<PlayerControl, Color>)c.Body;
-            if (c.Plain) body(p, col); else Around(c, null, _ => body(p, col));
+            if (c.Plain) body(p, col); else Around(c, null, null, _ => body(p, col));
         }
 
         // CustomButton.Update()
@@ -217,7 +400,21 @@ namespace UsefulTORStuff {
             var c = copies[id];
             if (c.Body == null) { b.Update(); return; }
             var body = (Action<CustomButton>)c.Body;
-            if (c.Plain) body(b); else Around(c, b, x => body((CustomButton)x));
+            if (c.Plain) body(b); else Around(c, b, b, c.Run);
+        }
+
+        // TOR's own question at the top of CustomButton.Update
+        private static readonly Func<bool> hideAll = () => {
+            var me = Fast.Me;
+            return Fast.Dead(me) || Fast.Dead(Data(me)) || Fast.MeetingUp || Fast.ExileUp;
+        };
+        private static HudManager hudNow;
+        private static int buttonId = -1;
+        // CustomButton.HudUpdate
+        private static void ButtonLoop() {
+            var c = copies[buttonId];
+            TorButtonLoop.Run(hudNow, c.Update, hideAll, c.IdleSkip && c.Body != null);
+            drafting = draftsOk;
         }
 
         // A method whose patches cannot be run around a copy: TOR's original through reflection, so Harmony's
@@ -248,11 +445,17 @@ namespace UsefulTORStuff {
         }
 
         // ---- the calls replaced inside the copies --------------------------------------------------------
-        private static Dictionary<(Module, int), MethodInfo> fastAll, fastHud;
+        private static Dictionary<(Module, int), MethodInfo> fastAll, fastHud, fastTexts;
 
         private static void AddFast(Dictionary<(Module, int), MethodInfo> map, MethodBase target, string ours) {
             if (target == null) { UsefulTORStuffPlugin.Logger?.LogWarning($"[TorFrameDiet] no target for {ours}"); return; }
             map[(target.Module, target.MetadataToken)] = AccessTools.Method(typeof(TorFrameDiet), ours);
+        }
+
+        private static void AddFast(Dictionary<(Module, int), MethodInfo> map, MethodBase target, Type owner, string ours, params Type[] args) {
+            var m = args.Length > 0 ? AccessTools.Method(owner, ours, args) : AccessTools.Method(owner, ours);
+            if (target == null || m == null) { UsefulTORStuffPlugin.Logger?.LogWarning($"[TorFrameDiet] no target for {ours}"); return; }
+            map[(target.Module, target.MetadataToken)] = m;
         }
 
         private static void BuildFast() {
@@ -264,11 +467,94 @@ namespace UsefulTORStuff {
             AddFast(fastAll, AccessTools.PropertySetter(typeof(TMPro.TMP_Text), nameof(TMPro.TMP_Text.text)), nameof(SetText));
             AddFast(fastAll, AccessTools.Method(typeof(ActionButton), nameof(ActionButton.OverrideText), new[] { typeof(string) }), nameof(OverrideText));
             AddFast(fastAll, AccessTools.Method(typeof(ActionButton), nameof(ActionButton.SetCoolDown), new[] { typeof(float), typeof(float) }), nameof(SetCoolDown));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(PlayerControl), nameof(PlayerControl.LocalPlayer)), nameof(LocalPlayer));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(PlayerControl), nameof(PlayerControl.Data)), nameof(Data));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(MeetingHud), nameof(MeetingHud.Instance)), nameof(MeetingInstance));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(ExileController), nameof(ExileController.Instance)), nameof(ExileInstance));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(RoleBehaviour), nameof(RoleBehaviour.IsImpostor)), nameof(IsImpostor));
+            AddFast(fastAll, AccessTools.Method(typeof(UnityEngine.Input), nameof(UnityEngine.Input.GetKeyDown), new[] { typeof(KeyCode) }), nameof(KeyDown));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(UnityEngine.UI.Graphic), nameof(UnityEngine.UI.Graphic.color)), nameof(GetGraphicColor));
+            AddFast(fastAll, AccessTools.PropertySetter(typeof(UnityEngine.UI.Graphic), nameof(UnityEngine.UI.Graphic.color)), nameof(SetGraphicColor));
+            AddFast(fastAll, AccessTools.Method(typeof(Material), nameof(Material.SetFloat), new[] { typeof(string), typeof(float) }), nameof(MatFloat));
+            AddFast(fastAll, AccessTools.Method(typeof(Material), nameof(Material.SetColor), new[] { typeof(string), typeof(Color) }), nameof(MatColor));
+            AddFast(fastAll, AccessTools.Method(typeof(TheOtherRoles.Helpers), nameof(TheOtherRoles.Helpers.MushroomSabotageActive)), nameof(MushroomActive));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(GameOptionsManager), nameof(GameOptionsManager.Instance)), nameof(OptionsManager));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(AmongUs.GameOptions.IGameOptions), nameof(AmongUs.GameOptions.IGameOptions.GameMode)), nameof(GameMode));
+            var f = typeof(Fast);
+            AddFast(fastAll, AccessTools.Method(typeof(GameObject), nameof(GameObject.SetActive)), f, nameof(Fast.SetActive));
+            AddFast(fastAll, AccessTools.PropertySetter(typeof(Renderer), nameof(Renderer.enabled)), f, nameof(Fast.SetEnabled), typeof(Renderer), typeof(bool));
+            AddFast(fastAll, AccessTools.PropertySetter(typeof(Behaviour), nameof(Behaviour.enabled)), f, nameof(Fast.SetEnabled), typeof(Behaviour), typeof(bool));
+            AddFast(fastAll, AccessTools.PropertySetter(typeof(SpriteRenderer), nameof(SpriteRenderer.sprite)), f, nameof(Fast.SetSprite));
+            AddFast(fastAll, AccessTools.PropertyGetter(typeof(SpriteRenderer), nameof(SpriteRenderer.color)), f, nameof(Fast.GetColor));
+            AddFast(fastAll, AccessTools.PropertySetter(typeof(SpriteRenderer), nameof(SpriteRenderer.color)), f, nameof(Fast.SetColor), typeof(SpriteRenderer), typeof(Color));
+            AddFast(fastAll, AccessTools.Method(typeof(Material), nameof(Material.SetFloat), new[] { typeof(int), typeof(float) }), f, nameof(Fast.SetFloat));
+            AddFast(fastAll, AccessTools.Method(typeof(Material), nameof(Material.SetColor), new[] { typeof(int), typeof(Color) }), f, nameof(Fast.SetColor), typeof(Material), typeof(int), typeof(Color));
+            // only in the per-tick copies, not in the buttons' lambdas (those may act on the answer)
+            fastTexts = new Dictionary<(Module, int), MethodInfo>();
+            AddFast(fastTexts, AccessTools.Method(typeof(TheOtherRoles.RoleInfo), nameof(TheOtherRoles.RoleInfo.getRoleInfoForPlayer)), nameof(RoleInfos));
+            AddFast(fastTexts, AccessTools.Method(typeof(TheOtherRoles.Helpers), nameof(TheOtherRoles.Helpers.refreshRoleDescription)), nameof(RefreshRoleDescription));
             fastHud = new Dictionary<(Module, int), MethodInfo>(fastAll);
-            AddFast(fastHud, AccessTools.PropertyGetter(typeof(Time), nameof(Time.deltaTime)), nameof(DeltaTime));
+            AddFast(fastHud, AccessTools.PropertyGetter(typeof(UnityEngine.Time), nameof(UnityEngine.Time.deltaTime)), nameof(DeltaTime));
             AddFast(fastHud, AccessTools.PropertyGetter(typeof(Behaviour), nameof(Behaviour.isActiveAndEnabled)), nameof(IsActiveAndEnabled));
             AddFast(fastHud, AccessTools.PropertyGetter(typeof(Transform), nameof(Transform.localPosition)), nameof(GetLocalPosition));
+            AddFast(fastHud, AccessTools.PropertyGetter(typeof(TMPro.TMP_Text), nameof(TMPro.TMP_Text.text)), nameof(GetText));
             AddFast(fastHud, AccessTools.PropertySetter(typeof(Transform), nameof(Transform.localPosition)), nameof(SetLocalPosition));
+        }
+
+        // `foreach (PlayerControl p in AllPlayerControls)`: the enumerator is a class to .NET (interop wraps the il2cpp
+        // struct), so the local, GetEnumerator, MoveNext and Current can be handed to Players one for one. All or nothing:
+        // when a body does anything else with such an enumerator, its loops stay as they are.
+        private static int SwapPlayerLoops(Mono.Cecil.Cil.MethodBody body, Mono.Cecil.ModuleDefinition module) {
+            var enumType = typeof(Il2CppSystem.Collections.Generic.List<PlayerControl>.Enumerator);
+            var swaps = new List<(Mono.Cecil.Cil.Instruction ins, string ours)>();
+            foreach (var ins in body.Instructions) {
+                if (ins.Operand is not Mono.Cecil.MethodReference mr) continue;
+                MethodBase t;
+                try { t = mr.ResolveReflection(); } catch { continue; }
+                if (t == null) continue;
+                if (t.DeclaringType == typeof(Il2CppSystem.Collections.Generic.List<PlayerControl>) && t.Name == "GetEnumerator") swaps.Add((ins, nameof(PlayersOf)));
+                else if (t.DeclaringType == enumType) {
+                    if (t.Name == "MoveNext") swaps.Add((ins, nameof(PlayersNext)));
+                    else if (t.Name == "get_Current") swaps.Add((ins, nameof(PlayersCurrent)));
+                    else return 0;
+                }
+            }
+            if (swaps.Count == 0) return 0;
+            var locals = new List<Mono.Cecil.Cil.VariableDefinition>();
+            foreach (var v in body.Variables) {
+                Type vt = null;
+                try { vt = v.VariableType.ResolveReflection(); } catch { }
+                if (vt == enumType) locals.Add(v);
+            }
+            if (locals.Count == 0) return 0;
+            foreach (var v in locals) v.VariableType = module.ImportReference(typeof(Players));
+            foreach (var (ins, ours) in swaps) {
+                ins.OpCode = OpCodes.Call;
+                ins.Operand = module.ImportReference(AccessTools.Method(typeof(TorFrameDiet), ours));
+            }
+            return swaps.Count;
+        }
+
+        private static Action<object> RunFor(Copy c) {
+            switch (c.Body) {
+                case Action a: return _ => a();
+                case Action<HudManager> h: return x => h((HudManager)x);
+                case Action<PlayerControl> p: return x => p((PlayerControl)x);
+                case Action<CustomButton> b: return x => b((CustomButton)x);
+                default: return null;
+            }
+        }
+
+        // The mods whose patches on CustomButton.Update were checked: none of them does anything for a hidden button.
+        private static bool KnownIdle(MethodBase m) {
+            var info = Harmony.GetPatchInfo(m);
+            return info == null || info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers)
+                .All(p => p.PatchMethod.DeclaringType?.Assembly.GetName().Name is "UsefulTORStuff" or "UnknownsCollection");
+        }
+
+        private static bool OnlyOurs(MethodBase m) {
+            var info = Harmony.GetPatchInfo(m);
+            return info == null || info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers).All(p => p.PatchMethod.DeclaringType?.Assembly == typeof(TorFrameDiet).Assembly);
         }
 
         private static Delegate BuildCopy(Copy c, List<string> notes) {
@@ -278,9 +564,7 @@ namespace UsefulTORStuff {
             var il = body.GetILProcessor();
             var module = dmd.Definition.Module;
             var fast = c.Hud ? fastHud : fastAll;
-            int calls = 0, fasts = 0;
-            var removeAll = typeof(List<CustomButton>).GetMethod(nameof(List<CustomButton>.RemoveAll));
-            bool isHudUpdate = m.DeclaringType == typeof(CustomButton) && m.Name == nameof(CustomButton.HudUpdate);
+            int calls = 0, fasts = SwapPlayerLoops(body, module);
             // TOR's FixedUpdate postfix walks AllPlayerControls with an empty loop body (a commented-out colorblind
             // line) for every player each physics tick: n^2 enumerator steps through the il2cpp bridge (PERF_TOR.md
             // no. 2). It is the only AllPlayerControls read in that method; the copy reads an empty list there. When a
@@ -304,13 +588,9 @@ namespace UsefulTORStuff {
                     ins.Operand = id;
                     il.InsertAfter(ins, call);
                     calls++;
-                } else if (fast.TryGetValue(key, out var rep)) {
+                } else if (fast.TryGetValue(key, out var rep) || fastTexts.TryGetValue(key, out rep)) {
                     ins.OpCode = OpCodes.Call;
                     ins.Operand = module.ImportReference(rep);
-                    fasts++;
-                } else if (isHudUpdate && removeAll != null && target.MetadataToken == removeAll.MetadataToken && target.Module == removeAll.Module) {
-                    ins.OpCode = OpCodes.Call;
-                    ins.Operand = module.ImportReference(AccessTools.Method(typeof(TorFrameDiet), nameof(RemoveDeadButtons)));
                     fasts++;
                 } else if (isFixedRoot && target.MetadataToken == allPcs.MetadataToken && target.Module == allPcs.Module) {
                     ins.OpCode = OpCodes.Call;
@@ -445,23 +725,40 @@ namespace UsefulTORStuff {
             var targets = Targets();
             copies.Clear();
             idOf.Clear();
+            TorButtonLoop.Forget();
             foreach (var (m, hud) in targets) {
                 idOf[(m.Module, m.MetadataToken)] = copies.Count;
                 copies.Add(new Copy { Orig = m, Hud = hud });
             }
             var notes = new List<string>();
             foreach (var c in copies) {
+                if (c.Orig.Name == "playerSizeUpdate" && OnlyOurs(c.Orig)) {
+                    c.Body = new Action<PlayerControl>(MultiModifiers.Size);      // TOR's body and our patch on it in one
+                    notes.Add("playerSizeUpdate: own body");
+                    continue;
+                }
                 if (!AttachPatches(c, notes)) continue;   // Body stays null: the dispatcher calls TOR's original
-                try { c.Body = BuildCopy(c, notes); }
+                try {
+                    bool button = c.Orig.DeclaringType == typeof(CustomButton);
+                    c.Body = button && c.Orig.Name == nameof(CustomButton.HudUpdate) ? new Action(ButtonLoop) : BuildCopy(c, notes);
+                    c.Run = RunFor(c);
+                    c.IdleSkip = button && c.Orig.Name == nameof(CustomButton.Update) && KnownIdle(c.Orig);
+                    c.InfoText = c.Orig.Name == "updatePlayerInfo";
+                }
                 catch (Exception e) { notes.Add($"{c.Orig.Name}: copy failed ({e.GetType().Name}: {e.Message}), original kept"); c.Body = null; }
             }
+            buttonId = copies.FindIndex(c => c.Orig.DeclaringType == typeof(CustomButton) && c.Orig.Name == nameof(CustomButton.Update));
+            // every method after the button loop runs from its copy, and only our own patches (which know the drafts) around it
+            draftsOk = copies.Where(c => c.Hud && c.Orig.DeclaringType != typeof(CustomButton)).All(c => c.Body != null && OnlyOurs(c.Orig));
+            int bid = buttonId;
+            copies[bid].Update = b => DButton(b, bid);
             foreach (var s in swaps) {
                 s.RootId = copies.FindIndex(c => c.Orig.DeclaringType?.FullName == s.TorClass && c.Orig.Name == "Postfix");
                 if (s.RootId < 0 || copies[s.RootId].Body == null) s.RootId = -1;
             }
             patchSignature = Signature(targets.Select(t => t.m));
             UsefulTORStuffPlugin.Logger?.LogInfo($"[TorFrameDiet] {copies.Count(c => c.Body != null)}/{copies.Count} TOR methods run from copies (calls to copies/cheap calls): "
-                                                 + string.Join("; ", notes));
+                                                 + string.Join("; ", notes) + (draftsOk ? "" : "; name tags without drafts"));
         }
 
         private static void Install() {
@@ -531,11 +828,12 @@ namespace UsefulTORStuff {
             if (swaps.Count < 1) return;
             var s = swaps[0];
             if (s.Off || s.RootId < 0) return;
-            frame++;
             deltaTime = Time.deltaTime;     // one read per frame for every button
+            hudNow = __instance;
             DietNewButtons();
             try { DHud(__instance, s.RootId); s.Failures = 0; }
             catch (Exception e) { Failed(s, e); }
+            finally { WriteDrafts(); }
         }
 
         public static void FixedPostfix(PlayerControl __instance) {
@@ -604,7 +902,9 @@ namespace UsefulTORStuff {
             var copy = LambdaCopy(m);
             if (copy == null) return f;
             dietSwapped++;
-            return (Func<bool>)(m.IsStatic ? copy.CreateDelegate(typeof(Func<bool>)) : copy.CreateDelegate(typeof(Func<bool>), target));
+            var made = (Func<bool>)(m.IsStatic ? copy.CreateDelegate(typeof(Func<bool>)) : copy.CreateDelegate(typeof(Func<bool>), target));
+            TorButtonLoop.Copied(m, made);
+            return made;
         }
 
         private static MethodInfo LambdaCopy(MethodInfo m) {
@@ -612,13 +912,14 @@ namespace UsefulTORStuff {
             c = null;
             try {
                 string asm = m.DeclaringType.Assembly.GetName().Name;
-                if ((asm == "TheOtherRoles" || asm == "UnknownsCollection" || asm == "UsefulTORStuff")
+                if ((asm == "TheOtherRoles" || asm == "UsefulTORStuff" || asm.StartsWith("Unknowns", StringComparison.Ordinal))
                     && !m.IsGenericMethod && !m.DeclaringType.ContainsGenericParameters
                     && m.GetMethodBody() != null && Harmony.GetPatchInfo(m) == null) {
                     using var dmd = new DynamicMethodDefinition(m);
                     var body = dmd.Definition.Body;
                     var module = dmd.Definition.Module;
                     int fasts = 0;
+                    TorButtonLoop.Learn(m, body);
                     foreach (var ins in body.Instructions) {
                         if (ins.OpCode != OpCodes.Call && ins.OpCode != OpCodes.Callvirt) continue;
                         if (ins.Operand is not Mono.Cecil.MethodReference mr) continue;
@@ -637,6 +938,67 @@ namespace UsefulTORStuff {
             }
             lambdaCopies[m] = c;
             return c;
+        }
+
+        // ================================================================================================
+        // Bodies of TOR helpers that other code calls directly (22.12.2026)
+        // ================================================================================================
+        private static T CopyBody<T>(MethodInfo m) where T : Delegate {
+            if (Enabled != null && !Enabled.Value) return null;
+            try {
+                if (fastAll == null) BuildFast();
+                using var dmd = new DynamicMethodDefinition(m);
+                var module = dmd.Definition.Module;
+                foreach (var ins in dmd.Definition.Body.Instructions) {
+                    if (ins.OpCode != OpCodes.Call && ins.OpCode != OpCodes.Callvirt) continue;
+                    if (ins.Operand is not Mono.Cecil.MethodReference mr) continue;
+                    MethodBase t;
+                    try { t = mr.ResolveReflection(); } catch { continue; }
+                    if (t == null || !fastAll.TryGetValue((t.Module, t.MetadataToken), out var rep)) continue;
+                    ins.OpCode = OpCodes.Call;
+                    ins.Operand = module.ImportReference(rep);
+                }
+                return (T)dmd.Generate().CreateDelegate(typeof(T));
+            } catch (Exception e) {
+                UsefulTORStuffPlugin.Logger?.LogWarning($"[TorFrameDiet] {m?.Name} not copied, TOR's runs: {e.GetType().Name}: {e.Message}");
+                return null;
+            }
+        }
+
+        // hidePlayerName / Chameleon.visibility: nobody patches them, asked for every player every frame (name tags)
+        private static Func<PlayerControl, PlayerControl, bool> hideName;
+        private static Func<byte, float> visibility;
+        internal static bool HidePlayerName(PlayerControl source, PlayerControl target) =>
+            (hideName ??= CopyBody<Func<PlayerControl, PlayerControl, bool>>(AccessTools.Method(typeof(TheOtherRoles.Helpers), nameof(TheOtherRoles.Helpers.hidePlayerName)))
+                          ?? TheOtherRoles.Helpers.hidePlayerName)(source, target);
+        internal static float Visibility(byte playerId) =>
+            (visibility ??= CopyBody<Func<byte, float>>(AccessTools.Method(typeof(TheOtherRoles.Chameleon), nameof(TheOtherRoles.Chameleon.visibility)))
+                            ?? TheOtherRoles.Chameleon.visibility)(playerId);
+
+        // getRoleInfoForPlayer compares the player with some 60 role statics through Unity's ==. The body runs from a
+        // copy with the cheap test; every postfix of the role mods still runs on its result.
+        [HarmonyPatch(typeof(TheOtherRoles.RoleInfo), nameof(TheOtherRoles.RoleInfo.getRoleInfoForPlayer))]
+        private static class RoleInfoBody {
+            private static Func<PlayerControl, bool, List<TheOtherRoles.RoleInfo>> body;
+            private static bool tried;
+
+            [HarmonyPriority(Priority.Last)]
+            public static bool Prefix(PlayerControl p, bool showModifier, ref List<TheOtherRoles.RoleInfo> __result) {
+                if (!tried) {
+                    if (!installed) return true;      // not before the first lobby: every mod has loaded by then
+                    tried = true;
+                    body = CopyBody<Func<PlayerControl, bool, List<TheOtherRoles.RoleInfo>>>(
+                        AccessTools.Method(typeof(TheOtherRoles.RoleInfo), nameof(TheOtherRoles.RoleInfo.getRoleInfoForPlayer)));
+                }
+                if (body == null) return true;
+                __result = body(p, showModifier);
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(TheOtherRoles.RPCProcedure), nameof(TheOtherRoles.RPCProcedure.resetVariables))]
+        private static class RoundResetPatch {
+            public static void Postfix() => ForgetTexts();
         }
 
         [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameJoined))]

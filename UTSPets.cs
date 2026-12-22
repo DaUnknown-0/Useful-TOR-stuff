@@ -694,7 +694,7 @@ namespace UsefulTORStuff {
                 accByRend[key] = sr;
             }
             if (!want) {
-                if (Alive(sr) && sr.gameObject.activeSelf) sr.gameObject.SetActive(false);
+                if (Alive(sr) && Fast.ActiveSelf(sr.gameObject)) sr.gameObject.SetActive(false);
                 return null;
             }
             if (!Alive(sr)) {
@@ -704,7 +704,7 @@ namespace UsefulTORStuff {
                 sr = go.AddComponent<SpriteRenderer>();
                 accByRend[key] = sr;
             }
-            if (!sr.gameObject.activeSelf) sr.gameObject.SetActive(true);
+            if (!Fast.ActiveSelf(sr.gameObject)) sr.gameObject.SetActive(true);
             return sr;
         }
 
@@ -941,7 +941,7 @@ namespace UsefulTORStuff {
         }
 
         private static void DiagTick() {
-            if (DiagMode.Length == 0 || ShipStatus.Instance == null || PlayerControl.LocalPlayer == null || live.Count == 0) return;
+            if (DiagMode.Length == 0 || !Fast.ShipUp || !Fast.MeUp || live.Count == 0) return;
             var lp = PlayerControl.LocalPlayer;
             if (diagStart < 0f) { diagStart = Time.time; diagStep = 0; return; }
             float t = Time.time - diagStart;
@@ -1059,7 +1059,7 @@ namespace UsefulTORStuff {
             try {
                 var popover = UnityEngine.Object.FindObjectOfType<FreeplayPopover>(true);
                 if (popover == null) { Warn("diag: no FreeplayPopover"); yield break; }
-                for (var t = popover.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                for (var t = popover.transform; t != null; t = t.parent) if (!Fast.ActiveSelf(t.gameObject)) t.gameObject.SetActive(true);
                 popover.Show();
                 popover.PlayMap(MapNames.Skeld);
                 Log("diag: freeplay started");

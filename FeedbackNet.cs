@@ -66,8 +66,8 @@ internal static class FeedbackNet
         try {
             var c = AmongUsClient.Instance;
             return c != null && c.NetworkMode != NetworkModes.FreePlay
-                   && LobbyBehaviour.Instance != null && ShipStatus.Instance == null
-                   && PlayerControl.LocalPlayer != null;
+                   && Fast.LobbyUp && !Fast.ShipUp
+                   && Fast.MeUp;
         } catch { return false; }
     }
 
@@ -86,7 +86,7 @@ internal static class FeedbackNet
         if (!InLobby()) return;
         if (FeedbackOwner.LocalIsOwner) {
             // notes written on this machine under another account end up here; the author keeps them
-            foreach (var n in new List<FeedbackNote>(FeedbackStore.Outbox)) {
+            if (FeedbackStore.Outbox.Count > 0) foreach (var n in new List<FeedbackNote>(FeedbackStore.Outbox)) {
                 n.Received = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 n.FromKey = FeedbackOwner.KeyOf(PlayerControl.LocalPlayer);
                 // Audit 16.11. UTS-1-11: Outbox bei fehlgeschlagenem Schreiben erhalten.
@@ -139,8 +139,9 @@ internal static class FeedbackNet
     {
         float now = Time.realtimeSinceStartup;
         if (now < nextSend) return;
+        nextSend = now + 0.25f;   // nobody to tell anything: look four times a second, not every frame
         FeedbackReplies.ReloadDoneIfChanged();
-        foreach (var p in PlayerControl.AllPlayerControls) {
+        foreach (var p in Fast.Players) {
             if (p == null || p == PlayerControl.LocalPlayer || p.Data == null || p.Data.Disconnected) continue;
             string key = FeedbackOwner.KeyOf(p);
             if (replyPausedUntil.TryGetValue(key, out float until) && now < until) continue;

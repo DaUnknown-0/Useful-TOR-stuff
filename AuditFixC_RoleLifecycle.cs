@@ -78,13 +78,13 @@ namespace UsefulTORStuff {
         private static class FinishAirship {
             private static void Postfix() {
                 if (pendingAirship.Count == 0) return;
-                if (AmongUsClient.Instance == null ||
+                if (!Fast.ClientUp ||
                     AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started) {
                     pendingAirship.Clear();
                     return;
                 }
                 if (UnityEngine.Object.FindObjectOfType<SpawnInMinigame>() != null ||
-                    PlayerControl.LocalPlayer == null || !PlayerControl.LocalPlayer.CanMove) return;
+                    !Fast.MeUp || !PlayerControl.LocalPlayer.CanMove) return;
                 var completed = pendingAirship.ToArray();
                 pendingAirship.Clear();
                 foreach (var exiled in completed) WrapUp(exiled);
@@ -119,7 +119,7 @@ namespace UsefulTORStuff {
             private static IEnumerator Complete(IEnumerator original, PlayerControl exiled) {
                 try {
                     while (original.MoveNext()) yield return original.Current;
-                    if (AmongUsClient.Instance != null &&
+                    if (Fast.ClientUp &&
                         AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started)
                         pendingAirship.Add(exiled);
                 } finally { (original as IDisposable)?.Dispose(); }

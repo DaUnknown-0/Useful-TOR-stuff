@@ -23,31 +23,40 @@ internal static class FeedbackButton
     private static HudManager builtFor;
     private static Sprite sprite;
 
-    internal static bool Visible => button != null && button.activeSelf;
+    internal static bool Visible => Fast.Shown(button);
 
-    internal static void Tick()
+    internal static void Tick(HudManager hud)
     {
-        var hud = HudManager.Instance;
-        if (hud == null || FeedbackModule.ShowButton?.Value != true) { Hide(); return; }
-        if (builtFor != hud || button == null) Build(hud);
-        if (button == null) return;
+        if (Fast.Dead(hud) || FeedbackModule.ShowButton?.Value != true) { Hide(); return; }
+        if (!Fast.Same(builtFor, hud) || Fast.Dead(button)) Build(hud);
+        if (Fast.Dead(button)) return;
         bool show = false;
         try {
             // the HUD is up when the settings gear OR the map button shows: as a ghost the gear stayed hidden until the map
             // had been opened once, and with it the bug button (DrSuspect 2026-11-06); in the lobby only the gear shows
-            bool hudUp = (hud.SettingsButton != null && hud.SettingsButton.gameObject.activeInHierarchy)
-                         || (hud.MapButton != null && hud.MapButton.gameObject.activeInHierarchy);
-            show = PlayerControl.LocalPlayer != null && !FeedbackPanel.IsOpen
-                   && MeetingHud.Instance == null && ExileController.Instance == null && hudUp;
+            show = Fast.MeUp && !FeedbackPanel.IsOpen && !Fast.MeetingUp && !Fast.ExileUp
+                   && (Up(hud.SettingsButton) || MapButtonUp(hud));
         } catch { }
-        if (button.activeSelf != show) button.SetActive(show);
+        Fast.SetActive(button, show);
+    }
+
+    // the map button's GameObject, asked once per HUD instead of once per frame
+    private static GameObject mapGo;
+    private static PassiveButton mapOf;
+    private static bool Up(GameObject go) => Fast.Alive(go) && Fast.ActiveInHierarchy(go);
+    private static bool MapButtonUp(HudManager hud)
+    {
+        var b = hud.MapButton;
+        if (Fast.Dead(b)) return false;
+        if (!Fast.Same(mapOf, b) || Fast.Dead(mapGo)) { mapOf = b; mapGo = b.gameObject; }
+        return Up(mapGo);
     }
 
     internal static void HideNow() => Hide();
 
     private static void Hide()
     {
-        if (button != null && button.activeSelf) button.SetActive(false);
+        if (Fast.Alive(button)) Fast.SetActive(button, false);
     }
 
     private static void Build(HudManager hud)

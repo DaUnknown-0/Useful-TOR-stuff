@@ -53,7 +53,7 @@ namespace UsefulTORStuff {
         public static bool Exists {
             get {
                 if (UIGallery.Active) return true;   // autotest: the panels believe they are in a lobby
-                try { return DestroyableSingleton<GameStartManager>.InstanceExists; }
+                try { return Fast.Alive(DestroyableSingleton<GameStartManager>._instance); }   // what InstanceExists asks
                 catch { return false; }
             }
         }
@@ -78,12 +78,11 @@ namespace UsefulTORStuff {
         // long note in HudUpdatePatch. `buttonWasShown` is what makes the clamp fire once per
         // appearance instead of once per frame; `windowClamps` caps a ForceClosed that never takes.
         private static bool buttonWasShown;
+        private static Component chatButton;
+        private static GameObject chatButtonGo;
         private static int windowClamps;
         private const int MaxWindowClamps = 8;
 
-        private static bool InRound() =>
-            ShipStatus.Instance != null && AmongUsClient.Instance != null
-            && AmongUsClient.Instance.IsGameStarted;
 
         // ---- A: stop the exception storms ----
         [HarmonyPatch(typeof(GameStartManager), nameof(GameStartManager.Start))]
@@ -130,7 +129,7 @@ namespace UsefulTORStuff {
         static class HudUpdatePatch {
             public static void Postfix(HudManager __instance) {
                 try {
-                    if (!InRound()) {
+                    if (!Now.InRound) {
                         loggedDestroy = false; loggedChatClamp = false; loggedClampStuck = false;
                         buttonWasShown = false; windowClamps = 0;
                         return;
@@ -142,7 +141,7 @@ namespace UsefulTORStuff {
                     // when none exists, destroy-then-recreate could churn a fresh broken
                     // GameStartManager every frame of the round. See LobbyScreen above.
                     var gsm = LobbyScreen.InstanceOrNull();
-                    if (gsm != null) {
+                    if (Fast.Alive(gsm)) {
                         if (!loggedDestroy) {
                             loggedDestroy = true;
                             UsefulTORStuffPlugin.Logger?.LogWarning(
@@ -153,18 +152,17 @@ namespace UsefulTORStuff {
 
                     // C: chat clamp for the living. Mirrors TOR's EnableChat conditions inverted;
                     // meetings and ghosts keep their chat, exactly as vanilla wants it.
-                    if (MeetingHud.Instance != null || ExileController.Instance != null) return;
-                    var me = PlayerControl.LocalPlayer;
-                    if (me == null || me.Data == null || me.Data.IsDead) return;
-                    if (AmongUsClient.Instance.NetworkMode == NetworkModes.FreePlay) return;
-                    if ((me == Lovers.lover1 || me == Lovers.lover2) && Lovers.enableChat) return;
+                    if (Fast.MeetingUp || Fast.ExileUp) return;
+                    var me = Now.Me;
+                    if (Now.MyData == null || Now.IAmDead || Now.FreePlay) return;
+                    if (Lovers.enableChat && (Fast.Same(me, Lovers.lover1) || Fast.Same(me, Lovers.lover2))) return;
                     // The trapper reading their own trap log (TrapperExtras). Only while the
                     // view is actually open, and sending is refused for as long as it is, so
                     // this opens the chat for READING and nothing else.
                     if (TrapperExtras.LogViewOpen) return;
 
                     var chat = __instance.Chat;
-                    if (chat == null) return;
+                    if (Fast.Dead(chat)) return;
 
                     /*
                      * EDGE-TRIGGERED, and that word is load-bearing - "idempotent" was the word
@@ -191,8 +189,14 @@ namespace UsefulTORStuff {
                      * have made it work either, only killed the client.
                      */
                     bool buttonShown = false, windowOpen = false;
-                    try { buttonShown = chat.chatButton != null && chat.chatButton.gameObject.activeSelf; } catch { }
-                    try { windowOpen = chat.IsOpenOrOpening; } catch { }
+                    try {
+                        var button = chat.chatButton;
+                        if (Fast.Alive(button)) {
+                            if (!Fast.Same(button, chatButton) || Fast.Dead(chatButtonGo)) { chatButton = button; chatButtonGo = button.gameObject; }
+                            buttonShown = Fast.ActiveSelf(chatButtonGo);
+                        }
+                    } catch { }
+                    try { windowOpen = (int)chat.state >= 2 && chat.IsOpenOrOpening; } catch { }   // the getter can only say yes for states 2 and 3
 
                     // The open window first, and on its own budget: ForceClosed genuinely closes it,
                     // so this is self-limiting and a re-opened window gets clamped again. The cap is

@@ -363,9 +363,9 @@ namespace UsefulTORStuff {
         /// Returns false when it cannot be shown (the minimap stays).</summary>
         private static bool WorldAnimate(Track pt, int i, float u) {
             bool show = pt != null && worldView && worldState == 2 && worldArea != null && worldCam != null;
-            if (worldArea != null && worldArea.activeSelf != show) worldArea.SetActive(show);
+            if (worldArea != null && Fast.ActiveSelf(worldArea) != show) worldArea.SetActive(show);
             if (worldCam != null && worldCam.enabled != show) worldCam.enabled = show;
-            if (worldFigures != null && worldFigures.activeSelf != show) worldFigures.SetActive(show);
+            if (worldFigures != null && Fast.ActiveSelf(worldFigures) != show) worldFigures.SetActive(show);
             if (!show) return false;
 
             int pi = Mathf.Clamp(i, 0, pt.P.Count - 1);
@@ -419,7 +419,7 @@ namespace UsefulTORStuff {
 
         private static PoolablePlayer BeanPrefab() {
             if (beanPrefab != null) return beanPrefab;
-            try { beanPrefab = HudManager.Instance?.IntroPrefab?.PlayerPrefab; } catch { }
+            try { beanPrefab = Fast.Hud?.IntroPrefab?.PlayerPrefab; } catch { }
             if (beanPrefab == null)
                 foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<PoolablePlayer>())) {
                     var p = o?.TryCast<PoolablePlayer>();
@@ -445,7 +445,7 @@ namespace UsefulTORStuff {
         private static void Figure(Track t, int si, Vector2 at, bool visible, bool self) {
             figures.TryGetValue(t.Id, out var f);
             if (!visible) {
-                if (f.P != null && f.P.gameObject.activeSelf) f.P.gameObject.SetActive(false);
+                if (f.P != null && Fast.ActiveSelf(f.P.gameObject)) f.P.gameObject.SetActive(false);
                 PetHide(t.Id);
                 return;
             }
@@ -458,7 +458,7 @@ namespace UsefulTORStuff {
                 f = (pp, "", at);
             }
             var pl = f.P;
-            if (!pl.gameObject.activeSelf) pl.gameObject.SetActive(true);
+            if (!Fast.ActiveSelf(pl.gameObject)) pl.gameObject.SetActive(true);
             var o = SeenOutfit(t, si);
             string key = $"{o.Color}|{o.Hat}|{o.Skin}|{o.Visor}|{o.Pet}|{o.Name}";
             if (key != f.Key) {
@@ -560,7 +560,7 @@ namespace UsefulTORStuff {
                     if (!petLogged) { petLogged = true; UsefulTORStuffPlugin.Logger?.LogInfo($"[RoundReplay] figure pet '{pet.name}' adopted."); }
                 }
                 var p = st.Pet;
-                if (!p.gameObject.activeSelf) { p.gameObject.SetActive(true); st.Placed = false; }
+                if (!Fast.ActiveSelf(p.gameObject)) { p.gameObject.SetActive(true); st.Placed = false; }
                 // behind the figure, on the side it walks away from
                 if (Mathf.Abs(dx) > 0.01f) st.FlipX = dx < 0f;
                 var target = new Vector2(at.x + (st.FlipX ? PetBehind : -PetBehind), at.y);
@@ -584,7 +584,7 @@ namespace UsefulTORStuff {
         internal static int PetCount => pets.Values.Count(x => x.Pet != null && x.Pet.gameObject.activeSelf);
 
         private static void PetHide(byte id) {
-            if (pets.TryGetValue(id, out var st) && st.Pet != null && st.Pet.gameObject.activeSelf) st.Pet.gameObject.SetActive(false);
+            if (pets.TryGetValue(id, out var st) && st.Pet != null && Fast.ActiveSelf(st.Pet.gameObject)) st.Pet.gameObject.SetActive(false);
         }
 
         // a new outfit: the old pet is ours since it left the bean, so it goes here; the bean loads the next one
@@ -633,13 +633,13 @@ namespace UsefulTORStuff {
             var rt = lbl.rectTransform;
             rt.anchoredPosition = new Vector2(vp.x * area.width, vp.y * area.height);
             lbl.fontSize = 15.5f * 3f / Mathf.Max(0.5f, worldCam.orthographicSize) * (area.height / 596f);
-            if (!lbl.gameObject.activeSelf) lbl.gameObject.SetActive(true);
+            if (!Fast.ActiveSelf(lbl.gameObject)) lbl.gameObject.SetActive(true);
             labelsShown.Add(id);
         }
 
         private static void NameLabelsEndFrame() {
             foreach (var kv in nameLabels)
-                if (kv.Value != null && !labelsShown.Contains(kv.Key) && kv.Value.gameObject.activeSelf) kv.Value.gameObject.SetActive(false);
+                if (kv.Value != null && !labelsShown.Contains(kv.Key) && Fast.ActiveSelf(kv.Value.gameObject)) kv.Value.gameObject.SetActive(false);
             labelsShown.Clear();
         }
 
@@ -687,9 +687,9 @@ namespace UsefulTORStuff {
                     bodies[e.Target] = go;
                 }
                 go.transform.position = new Vector3(at.x, at.y, WorldOffset.z + at.y / 1000f);
-                if (!go.activeSelf) go.SetActive(true);
+                if (!Fast.ActiveSelf(go)) go.SetActive(true);
             }
-            foreach (var kv in bodies) if (kv.Value != null && !alive.Contains(kv.Key) && kv.Value.activeSelf) kv.Value.SetActive(false);
+            foreach (var kv in bodies) if (kv.Value != null && !alive.Contains(kv.Key) && Fast.ActiveSelf(kv.Value)) kv.Value.SetActive(false);
         }
 
         private static GameObject MakeBody(byte id) {

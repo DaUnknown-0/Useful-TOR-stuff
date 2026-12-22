@@ -63,7 +63,7 @@ namespace UsefulTORStuff {
             try {
                 if (!EnableSoundEffects() || !Constants.ShouldPlaySfx()) return false;
                 AudioClip clip = SoundEffectsManager.get(path);
-                if (clip == null || SoundManager.instance == null || HudManager.Instance == null) return false;
+                if (clip == null || SoundManager.instance == null || Fast.Hud == null) return false;
 
                 AudioSource source = SoundManager.instance.PlaySound(clip, false, 1f);
                 if (source == null) return false;
@@ -73,7 +73,7 @@ namespace UsefulTORStuff {
                 int myGen = gen.TryGetValue(clipPtr, out int g) ? g + 1 : 1;
                 gen[clipPtr] = myGen;
 
-                HudManager.Instance.StartCoroutine(Effects.Lerp(maxDuration, new Action<float>((p) => {
+                Fast.Hud.StartCoroutine(Effects.Lerp(maxDuration, new Action<float>((p) => {
                     try {
                         if (source == null) return;
                         // A newer playAtPosition for the same clip has taken over - this instance is

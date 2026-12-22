@@ -128,7 +128,7 @@ namespace UsefulTORStuff {
         private static class MapPatch {
             public static void Postfix(MapBehaviour __instance) {
                 try {
-                    bool meeting = MeetingHud.Instance != null;
+                    bool meeting = Fast.MeetingUp;
                     if (!meeting || !Enabled) {
                         if (pings.Count > 0 || markers.Count > 0) Clear();
                         return;
@@ -222,7 +222,7 @@ namespace UsefulTORStuff {
                     created = true;
                 }
                 marker.transform.localPosition = new Vector3(kv.Value.x, kv.Value.y, -2.1f);
-                if (!marker.gameObject.activeSelf) marker.gameObject.SetActive(true);
+                if (!Fast.ActiveSelf(marker.gameObject)) marker.gameObject.SetActive(true);
 
                 // placement effect: fires when a viewer first SEES a new/moved ping (a ping
                 // received while the map was closed pulses on the next map open instead).
@@ -291,7 +291,7 @@ namespace UsefulTORStuff {
         }
 
         private static PlayerControl PlayerById(byte id) {
-            foreach (var pc in PlayerControl.AllPlayerControls)
+            foreach (var pc in Fast.Players)
                 if (pc != null && pc.PlayerId == id) return pc;
             return null;
         }

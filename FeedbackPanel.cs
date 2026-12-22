@@ -69,7 +69,7 @@ internal static class FeedbackPanel
             // Esc also opens the game's menu on some screens; the Esc was meant for us
             closeMenuFrames--;
             try {
-                var hud = HudManager.Instance;
+                var hud = Fast.Hud;
                 if (hud != null && hud.GameMenu != null && hud.GameMenu.IsOpen) { hud.GameMenu.Close(); closeMenuFrames = 0; }
             } catch { }
         }
@@ -78,9 +78,9 @@ internal static class FeedbackPanel
             if (Input.GetKeyDown(FeedbackModule.Hotkey) && CanOpen()) Open();
             return;
         }
-        if (PlayerControl.LocalPlayer == null) { Close(); return; }
+        if (!Fast.MeUp) { Close(); return; }
         if (FeedbackPick.Active) { FeedbackPick.Tick(); return; }
-        if (doneView != null && doneView.activeSelf) {
+        if (Fast.Shown(doneView)) {
             if (Input.GetKeyDown(KeyCode.Escape)) { ShowDone(false); return; }
             if (Input.GetKeyDown(KeyCode.PageDown) || Input.GetKeyDown(KeyCode.DownArrow)) FlipDone(1);
             if (Input.GetKeyDown(KeyCode.PageUp) || Input.GetKeyDown(KeyCode.UpArrow)) FlipDone(-1);
@@ -96,8 +96,8 @@ internal static class FeedbackPanel
     internal static bool CanOpen()
     {
         try {
-            if (PlayerControl.LocalPlayer == null || PlayerControl.LocalPlayer.Data == null) return false;
-            var hud = HudManager.Instance;
+            if (!Fast.MeUp || PlayerControl.LocalPlayer.Data == null) return false;
+            var hud = Fast.Hud;
             if (hud == null) return false;
             if (hud.Chat != null && hud.Chat.IsOpenOrOpening) return false;   // F-keys never type, but the chat owns the keyboard
             if (hud.GameMenu != null && hud.GameMenu.IsOpen) return false;
@@ -467,7 +467,7 @@ internal static class FeedbackPanel
                             + $"{buffer.Length}/{FeedbackNet.MaxText}";
 
         int replies = FeedbackReplies.Replies.Count;
-        if (doneButton.activeSelf != replies > 0) doneButton.SetActive(replies > 0);
+        if (Fast.ActiveSelf(doneButton) != replies > 0) doneButton.SetActive(replies > 0);
         if (replies > 0) VanillaUI.SetText(doneButtonText, FeedbackText.Get("done", replies));
         VanillaUI.SetText(hitboxText, FeedbackText.Get(FeedbackHitboxes.On ? "hitbox.on" : "hitbox.off"));
         VanillaUI.Recolor(hitboxButton, FeedbackHitboxes.On ? VanillaUI.Pink : VanillaUI.Grey);
@@ -613,7 +613,7 @@ internal static class FeedbackPanel
     [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
     private static class HudTick
     {
-        public static void Postfix()
+        public static void Postfix(HudManager __instance)
         {
             if (!FeedbackModule.Active) return;
             // the panel's own key reads see the real keys; everything else is locked while it is open
@@ -626,7 +626,7 @@ internal static class FeedbackPanel
                 FeedbackNet.Tick();
                 FeedbackHitboxes.Tick();
                 FeedbackToast.Tick();
-                FeedbackButton.Tick();
+                FeedbackButton.Tick(__instance);
                 FeedbackSelfTest.Tick();
             } catch (Exception e) {
                 UsefulTORStuffPlugin.Logger.LogError($"[Feedback] tick failed: {e}");

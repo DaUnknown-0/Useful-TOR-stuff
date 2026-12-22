@@ -91,7 +91,7 @@ namespace UsefulTORStuff {
             byte best = 255;
             float bestD = float.MaxValue;
             PlayerControl killTarget = null;
-            try { killTarget = HudManager.Instance?.KillButton?.currentTarget; } catch { }
+            try { killTarget = Fast.Hud?.KillButton?.currentTarget; } catch { }
             foreach (var p in PlayerControl.AllPlayerControls.ToArray()) {
                 if (p == null || p == lp || p.Data == null || p.Data.IsDead) continue;
                 if (killTarget != null && p == killTarget) continue;
@@ -174,7 +174,7 @@ namespace UsefulTORStuff {
             return true;
         }
 
-        private static bool AmHost() => AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
+        private static bool AmHost() => Fast.AmHost;
 
         private static void HostAbility(PlayerControl who, string label, byte target) {
             if (!recording || !hostRec || who == null) return;

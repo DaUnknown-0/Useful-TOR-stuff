@@ -138,7 +138,7 @@ namespace UsefulTORStuff {
 
         public static void RegisterRpc() => UTSRpc.Register(RpcId, HandleModuleRpc);
 
-        private static bool AmHost() => AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
+        private static bool AmHost() => Fast.AmHost;
 
         private static bool IsEnabled() {
             try { return Enabled != null && Enabled.getBool(); } catch { return false; }
@@ -504,7 +504,7 @@ namespace UsefulTORStuff {
                 var client = AmongUsClient.Instance;
                 if (client == null) return;
 
-                bool inRound = ShipStatus.Instance != null && client.IsGameStarted;
+                bool inRound = Fast.ShipUp && client.IsGameStarted;
                 if (!inRound) {
                     roundSeen = false;
                     introOverSeen = false;
@@ -518,7 +518,7 @@ namespace UsefulTORStuff {
 
                 // Same two lifetimes as the newcomer shield (see its Tick for the long version), counted
                 // per player: a forced shield may run up to the 2nd or 3rd meeting.
-                bool meetingRunning = MeetingHud.Instance != null || ExileController.Instance != null;
+                bool meetingRunning = Fast.MeetingUp || Fast.ExileUp;
                 DropExpired(meetingRunning);
 
                 if (assignedThisRound || !client.AmHost) return;
@@ -547,7 +547,7 @@ namespace UsefulTORStuff {
                 var list = new List<(byte Id, int Meetings)>();
                 foreach (var r in ev.Rows) {
                     if (!r.Shield) continue;
-                    var p = Helpers.playerById(r.PlayerId);
+                    var p = Fast.ById(r.PlayerId);
                     if (p == null || p.Data == null || p.Data.IsDead || p.Data.Disconnected) continue;
                     list.Add((r.PlayerId, r.Meetings));
                 }
@@ -617,7 +617,7 @@ namespace UsefulTORStuff {
                 ids.Sort();
                 // The player count is part of the key: a newcomer who is not shielded himself does not
                 // change the list, but he cleared his own copy on join and needs it sent once.
-                string key = $"{PlayerControl.AllPlayerControls.Count}|"
+                string key = $"{Fast.PlayerCount}|"
                     + string.Join(",", ids.Select(x => $"{x.Id}:{x.Meetings}"));
                 if (key == lastPreviewKey) return;
                 lastPreviewKey = key;
@@ -686,7 +686,7 @@ namespace UsefulTORStuff {
                     var list = untargetablePlayers != null
                         ? new List<PlayerControl>(untargetablePlayers) : new List<PlayerControl>();
                     foreach (byte id in shielded) {
-                        var p = Helpers.playerById(id);
+                        var p = Fast.ById(id);
                         if (p != null && !list.Contains(p)) list.Add(p);
                     }
                     untargetablePlayers = list;

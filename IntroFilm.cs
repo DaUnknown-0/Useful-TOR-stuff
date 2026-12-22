@@ -815,7 +815,7 @@ namespace UsefulTORStuff {
 
         private static void FitBackground(GameObject bg, TextMeshPro t, float maxW, float pad) {
             try {
-                if (string.IsNullOrEmpty(t.text)) { if (bg.activeSelf) bg.SetActive(false); return; }
+                if (string.IsNullOrEmpty(t.text)) { if (Fast.ActiveSelf(bg)) bg.SetActive(false); return; }
                 var size = t.GetPreferredValues(t.text, maxW, 0f);
                 float w = Mathf.Min(size.x, maxW) + pad * 4f, h = size.y + pad * 2f;
                 var p = t.transform.localPosition;
@@ -824,7 +824,7 @@ namespace UsefulTORStuff {
                 float y = right ? p.y - t.rectTransform.sizeDelta.y / 2f + h / 2f - pad : p.y;
                 bg.transform.localPosition = new Vector3(x, y, p.z + 0.5f);
                 bg.transform.localScale = new Vector3(w, h, 1f);
-                if (!bg.activeSelf) bg.SetActive(true);
+                if (!Fast.ActiveSelf(bg)) bg.SetActive(true);
             } catch { }
         }
 

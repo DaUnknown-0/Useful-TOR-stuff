@@ -5,6 +5,7 @@ using System;
 using System.Text;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace UsefulTORStuff {
 
@@ -19,6 +20,12 @@ namespace UsefulTORStuff {
     /// ONE diagnostic line per round naming which HUD parts and which local-player parts are null or
     /// destroyed, and afterwards only counts. Logging and containment only; it changes nothing the
     /// game would otherwise have done, because the rest of that Update was already being skipped.
+    ///
+    /// PHANTOM (22.12.2026, found in a two-client run after a ping timeout, and in the menu and on every end screen
+    /// before that): HudManager.Instance BUILDS an empty HudManager when the scene has none. Its Start throws once, its
+    /// Update every frame, and the game's ModManager.LateUpdate throws every frame as well because it looks for a
+    /// camera inside it; the private memory of the 32-bit process grew from 1.2 to 2.0 GB in the menu. Such an object
+    /// is removed here (see Phantom).
     /// </summary>
     [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
     internal static class HudUpdateGuard {
@@ -30,6 +37,7 @@ namespace UsefulTORStuff {
         public static Exception Finalizer(HudManager __instance, Exception __exception) {
             if (__exception == null) return null;
             try {
+                if (Phantom.Is(__instance)) { Phantom.Retire(__instance, __exception); return null; }
                 count++;
                 if (!reported) {
                     reported = true;
@@ -44,6 +52,49 @@ namespace UsefulTORStuff {
                 }
             } catch { }
             return null;   // swallowed: no per-frame trampoline error and log spam
+        }
+
+        /// <summary>
+        /// The empty HudManager the singleton getter builds outside a lobby or round. A real HUD can never match, not even
+        /// while its scene is still loading: its parts are serialized references, filled before any of its code runs, and
+        /// a part that was destroyed later still leaves a reference behind. The phantom has never had one, and no child
+        /// object either.
+        /// </summary>
+        private static class Phantom {
+            private static int scene, inScene, logged, retiredAt;
+
+            internal static bool Is(HudManager h) {
+                if (!Fast.Alive(h) || Fast.LobbyUp || Fast.ShipUp) return false;
+                var t = h.transform;
+                return t.childCount == 0 && t.parent == null
+                    && h.UseButton is null && h.PetButton is null && h.KillButton is null && h.ReportButton is null
+                    && h.SabotageButton is null && h.ImpostorVentButton is null && h.AbilityButton is null
+                    && h.Chat is null && h.TaskPanel is null && h.MapButton is null && h.FullScreen is null;
+            }
+
+            /// The first one of a scene is destroyed. If another one follows, some mod asks for the HUD again and again
+            /// and would get a new one every time: that one stays, switched off, so the getter has something to return.
+            internal static void Retire(HudManager h, Exception e) {
+                var here = SceneManager.GetActiveScene();
+                if (here.handle != scene) { scene = here.handle; inScene = 0; }
+                bool keep = ++inScene > 1;
+                if (keep) {
+                    h.enabled = false;
+                    // ModManager takes its camera from the HUD if there is one and only looks while it has none
+                    var stamp = ModManager.InstanceExists ? ModManager._instance : null;
+                    if (stamp != null && stamp.localCamera == null) stamp.localCamera = Camera.main;
+                } else UnityEngine.Object.Destroy(h.gameObject);
+                if (++logged > 8) return;
+                string what = keep
+                    ? $"an empty HudManager is back {Time.frameCount - retiredAt} frame(s) later in scene '{here.name}': switched off and left there"
+                    : $"removed an empty HudManager in scene '{here.name}'";
+                retiredAt = Time.frameCount;
+                UsefulTORStuffPlugin.Logger?.LogWarning("[HudUpdateGuard] " + what + (logged > 1 ? "." :
+                    ". No lobby or round is running, so a mod has read HudManager.Instance (or FastDestroyableSingleton<HudManager>.Instance) "
+                    + "out here: that getter builds a blank HUD instead of answering null. The mod to fix must ask "
+                    + "HudManager.InstanceExists or read HudManager._instance. It was built before this frame, so the trace "
+                    + "shows only where the blank HUD broke: " + e));
+            }
         }
 
         private static string First(Exception e) {

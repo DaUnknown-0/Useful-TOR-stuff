@@ -270,7 +270,7 @@ namespace UsefulTORStuff {
             try {
                 Log($"local role {lp.Data.Role?.Role}, impostor {lp.Data.Role?.IsImpostor}");
                 lp.Data.IsDead = true;
-                HudManager.Instance.ToggleMapVisible(new MapOptions { Mode = MapOptions.Modes.Normal });
+                Fast.Hud.ToggleMapVisible(new MapOptions { Mode = MapOptions.Modes.Normal });
             } catch (Exception e) { Log("map open failed: " + e.Message); }
             yield return new WaitForSeconds(1.5f);
             try { Log($"map dots {ColorblindLabels.HerePoints()?.Count}"); } catch { }
@@ -288,7 +288,7 @@ namespace UsefulTORStuff {
                 TheOtherRoles.Hacker.hacker = lp;
                 TheOtherRoles.Hacker.hackerTimer = 60f;
                 TheOtherRoles.Hacker.onlyColorType = false;
-                HudManager.Instance.ToggleMapVisible(new MapOptions { Mode = MapOptions.Modes.CountOverlay });
+                Fast.Hud.ToggleMapVisible(new MapOptions { Mode = MapOptions.Modes.CountOverlay });
             } catch (Exception e) { Log("admin open failed: " + e.Message); }
             yield return new WaitForSeconds(1.5f);
             yield return Shot("cb_admin");

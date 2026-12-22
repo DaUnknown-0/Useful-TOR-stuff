@@ -64,7 +64,7 @@ namespace UsefulTORStuff {
             } catch (Exception e) { Log($"diag: FAIL freeplay {e.Message}"); Log("diag: all done"); yield break; }
 
             t0 = Time.time;
-            while (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null || HudManager.Instance == null) {
+            while (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null || Fast.Hud == null) {
                 if (Time.time - t0 > 60f) { Log("diag: FAIL no ship"); Log("diag: all done"); yield break; }
                 yield return null;
             }

@@ -46,7 +46,7 @@ namespace UsefulTORStuff {
             if (icon == null) return;
             var existing = icon.Find(LabelName);
             if (string.IsNullOrEmpty(text)) {
-                if (existing != null && existing.gameObject.activeSelf) existing.gameObject.SetActive(false);
+                if (existing != null && Fast.ActiveSelf(existing.gameObject)) existing.gameObject.SetActive(false);
                 return;
             }
             TMPro.TextMeshPro t;
@@ -66,7 +66,7 @@ namespace UsefulTORStuff {
                 t = existing.GetComponent<TMPro.TextMeshPro>();
                 if (t == null) return;
             }
-            if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+            if (!Fast.ActiveSelf(t.gameObject)) t.gameObject.SetActive(true);
             // the icon may be scaled; keep the label at the same on-screen size
             var ls = icon.lossyScale;
             float k = Mathf.Abs(ls.x) > 0.0001f ? 1f / Mathf.Abs(ls.x) : 1f;
@@ -103,7 +103,7 @@ namespace UsefulTORStuff {
                         if (kv.Value == null) continue;
                         string text = null;
                         if (on && !anonymous) {
-                            var p = Helpers.playerById(kv.Key);
+                            var p = Fast.ById(kv.Key);
                             // the colour the dot shows (Morphling/Camouflage change it), the same TOR used
                             if (p != null && p.CurrentOutfit != null) text = ColorName(p.CurrentOutfit.ColorId);
                         }

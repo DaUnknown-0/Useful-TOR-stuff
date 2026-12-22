@@ -465,13 +465,13 @@ namespace UsefulTORStuff {
         private static void CloseView() {
             if (!LogViewOpen) return;
             LogViewOpen = false;
-            try { HudManager.Instance?.Chat?.ForceClosed(); } catch { }
+            try { Fast.Hud?.Chat?.ForceClosed(); } catch { }
         }
 
         private static void ToggleView() {
             if (LogViewOpen) { CloseView(); return; }
             try {
-                var hud = HudManager.Instance;
+                var hud = Fast.Hud;
                 if (hud == null || hud.Chat == null) return;
 
                 LogViewOpen = true;
@@ -513,7 +513,7 @@ namespace UsefulTORStuff {
                     if (__instance == null || __instance.Chat == null) { LogViewOpen = false; return; }
                     // A meeting is no place for the log view: its send block must not reach into the
                     // discussion (audit 04.10.).
-                    if (MeetingHud.Instance != null) { LogViewOpen = false; return; }
+                    if (Fast.MeetingUp) { LogViewOpen = false; return; }
                     if (!__instance.Chat.IsOpenOrOpening) LogViewOpen = false;
                 } catch { LogViewOpen = false; }
             }

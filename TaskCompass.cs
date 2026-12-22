@@ -67,17 +67,17 @@ namespace UsefulTORStuff {
         }
 
         internal static bool Allowed => Option == null || UTSGate.Bool(Option);
-        internal static int ActiveArrows => arrows.Count(a => a.arrow?.arrow != null && a.arrow.arrow.activeSelf);
+        internal static int ActiveArrows => arrows.Count(a => a.arrow?.arrow != null && Fast.ActiveSelf(a.arrow.arrow));
 
         private static bool CanShow(out string why) {
             why = null;
             var lp = PlayerControl.LocalPlayer;
-            if (lp == null || ShipStatus.Instance == null) { why = "no round"; return false; }
-            if (MeetingHud.Instance != null || ExileController.Instance != null) { why = "meeting"; return false; }
-            if (LobbyBehaviour.Instance != null) { why = "lobby"; return false; }
+            if (lp == null || !Fast.ShipUp) { why = "no round"; return false; }
+            if (Fast.MeetingUp || Fast.ExileUp) { why = "meeting"; return false; }
+            if (Fast.LobbyUp) { why = "lobby"; return false; }
             if (Minigame.Instance != null) { why = "minigame"; return false; }
             if (MapBehaviour.Instance != null && MapBehaviour.Instance.IsOpen) { why = "map open"; return false; }
-            var hud = HudManager.Instance;
+            var hud = Fast.Hud;
             if (hud != null && hud.Chat != null && hud.Chat.IsOpenOrOpening) { why = "chat open"; return false; }
             if (!Allowed) { why = "switched off by the host"; return false; }
             return true;
@@ -175,7 +175,7 @@ namespace UsefulTORStuff {
                 bool pressed = false;
                 try { pressed = Key != null && Key.Value != KeyCode.None && Input.GetKeyDown(Key.Value); } catch { }
                 if (pressed) {
-                    var hud = HudManager.Instance;
+                    var hud = Fast.Hud;
                     bool typing = hud != null && hud.Chat != null && hud.Chat.IsOpenOrOpening;
                     if (!typing) Show();
                 }
@@ -254,14 +254,14 @@ namespace UsefulTORStuff {
             }
             try {
                 var popover = UnityEngine.Object.FindObjectOfType<FreeplayPopover>(true);
-                for (var t = popover.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                for (var t = popover.transform; t != null; t = t.parent) if (!Fast.ActiveSelf(t.gameObject)) t.gameObject.SetActive(true);
                 popover.Show();
                 popover.PlayMap(MapNames.Skeld);
                 Log("diag: freeplay started");
             } catch (Exception e) { Log($"diag: FAIL freeplay {e.Message}"); Log("diag: all done"); yield break; }
 
             t0 = Time.time;
-            while (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null || HudManager.Instance == null) {
+            while (!Fast.ShipUp || !Fast.MeUp || Fast.Hud == null) {
                 if (Time.time - t0 > 60f) { Log("diag: FAIL no ship"); Log("diag: all done"); yield break; }
                 yield return null;
             }
@@ -281,7 +281,7 @@ namespace UsefulTORStuff {
                 var cam = Camera.main;
                 foreach (var (a, task) in arrows) {
                     var sp = cam != null ? cam.WorldToScreenPoint(a.arrow.transform.position) : Vector3.zero;
-                    Log($"diag: arrow {task.TaskType} world {a.arrow.transform.position} screen {sp} visible {a.image.enabled && a.arrow.activeInHierarchy} alpha {a.image.color.a}");
+                    Log($"diag: arrow {task.TaskType} world {a.arrow.transform.position} screen {sp} visible {a.image.enabled && Fast.ActiveInHierarchy(a.arrow)} alpha {a.image.color.a}");
                 }
             } catch (Exception e) { Log($"diag: arrow dump {e.Message}"); }
             Log(n > 0 && act == n ? $"diag: OK {n} arrows for {open} open tasks" : $"diag: FAIL arrows {n}/{act} for {open} tasks");
@@ -300,7 +300,7 @@ namespace UsefulTORStuff {
             try {
                 int left = 0;
                 foreach (var sr in UnityEngine.Object.FindObjectsOfType<SpriteRenderer>())
-                    if (sr != null && sr.gameObject.name == "UTS_CompassArrow" && sr.gameObject.activeInHierarchy) left++;
+                    if (sr != null && sr.gameObject.name == "UTS_CompassArrow" && Fast.ActiveInHierarchy(sr.gameObject)) left++;
                 Log(left == 0 ? "diag: OK no compass arrow left in the scene" : $"diag: FAIL {left} compass arrows left in the scene");
             } catch (Exception e) { Log($"diag: scan {e.Message}"); }
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "compass_gone.png"));
@@ -330,7 +330,7 @@ namespace UsefulTORStuff {
             // and nothing in a meeting
             try { lp.CmdReportDeadBody(null); } catch { }
             t0 = Time.time;
-            while (MeetingHud.Instance == null && Time.time - t0 < 15f) yield return null;
+            while (!Fast.MeetingUp && Time.time - t0 < 15f) yield return null;
             yield return new WaitForSeconds(1f);
             int inMeeting = Show();
             Log(inMeeting == 0 ? "diag: OK nothing in a meeting" : $"diag: FAIL {inMeeting} arrows in a meeting");

@@ -94,7 +94,7 @@ namespace UsefulTORStuff {
             && Mayor.voteTwice;
 
         private static bool Alive(byte id) {
-            var p = Helpers.playerById(id);
+            var p = Fast.ById(id);
             return p != null && p.Data != null && !p.Data.IsDead && !p.Data.Disconnected;
         }
 
@@ -225,7 +225,7 @@ namespace UsefulTORStuff {
         // a small "2" on the check mark: it is the second vote
         private static void AddDigit(GameObject mark, SpriteRenderer sr) {
             try {
-                var src = HudManager.Instance != null ? HudManager.Instance.TaskPanel?.taskText : null;
+                var src = Fast.Hud != null ? Fast.Hud.TaskPanel?.taskText : null;
                 var go = new GameObject("Digit") { layer = mark.layer };
                 go.transform.SetParent(mark.transform, false);
                 go.transform.localPosition = new Vector3(0.2f, -0.18f, -0.1f);
@@ -284,7 +284,7 @@ namespace UsefulTORStuff {
                 try {
                     bool show = __instance.state != MeetingHud.VoteStates.Results && Enabled();
                     foreach (var sr in marks.Values)
-                        if (sr != null && sr.gameObject.activeSelf != show) sr.gameObject.SetActive(show);
+                        if (sr != null && Fast.ActiveSelf(sr.gameObject) != show) sr.gameObject.SetActive(show);
                 } catch { }
             }
         }

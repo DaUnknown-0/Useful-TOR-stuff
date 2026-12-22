@@ -59,14 +59,14 @@ namespace UsefulTORStuff {
                 nextTick = Time.realtimeSinceStartup + 0.25f;
 
                 var client = AmongUsClient.Instance;
-                bool inRound = client != null && ShipStatus.Instance != null && client.IsGameStarted;
+                bool inRound = client != null && Fast.ShipUp && client.IsGameStarted;
                 if (!inRound) { Reset(); return; }
 
                 bool on = UTSGate.Bool(Enabled);
                 if (on) Collect();
                 var lp = PlayerControl.LocalPlayer;
                 bool show = on && lp != null && lp.Data != null && lp.Data.IsDead
-                            && MeetingHud.Instance == null && ExileController.Instance == null && lines.Count > 0;
+                            && !Fast.MeetingUp && !Fast.ExileUp && lines.Count > 0;
                 Show(show);
             } catch (Exception e) {
                 UsefulTORStuffPlugin.Logger?.LogWarning($"[GhostKillFeed] tick failed: {e.Message}");
@@ -118,7 +118,7 @@ namespace UsefulTORStuff {
                     fiGhostsSeeRoles = typeof(CustomOption).Assembly.GetType("TheOtherRoles.TORMapOptions")
                         ?.GetField("ghostsSeeRoles", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
                 }
-                return fiGhostsSeeRoles == null || (bool)fiGhostsSeeRoles.GetValue(null);
+                return fiGhostsSeeRoles == null || Fast.Bool(fiGhostsSeeRoles);
             } catch { return true; }
         }
 

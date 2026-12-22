@@ -1152,7 +1152,7 @@ namespace UsefulTORStuff
             _filmText.color = col;
             VanillaUI.SetText(_filmText, status);
             bool can = bytes > 0 || IntroFilm.Syncing;
-            if (_filmButton != null && _filmButton.activeSelf != can) _filmButton.SetActive(can);
+            if (_filmButton != null && Fast.ActiveSelf(_filmButton) != can) _filmButton.SetActive(can);
         }
 
         private void RefreshMusic()

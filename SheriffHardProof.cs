@@ -111,7 +111,7 @@ namespace UsefulTORStuff {
             try {
                 if (Enabled == null || !Enabled.getBool() || meetingSeen) return false;
                 if (HideNSeek.isHideNSeekGM || AntiStartKill.IsPropHuntGM()) return false;
-                return AmongUsClient.Instance != null && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
+                return Fast.ClientUp && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
             } catch { return false; }
         }
 
@@ -300,10 +300,10 @@ namespace UsefulTORStuff {
             if (!logPending) return;
             try {
                 var client = AmongUsClient.Instance;
-                var hud = HudManager.Instance;
+                var hud = Fast.Hud;
                 var lp = PlayerControl.LocalPlayer;
                 if (client == null || !client.AmHost || client.GameState != InnerNet.InnerNetClient.GameStates.Joined
-                    || LobbyBehaviour.Instance == null || hud == null || hud.Chat == null || lp == null) return;
+                    || !Fast.LobbyUp || hud == null || hud.Chat == null || lp == null) return;
                 logPending = false;
                 hud.Chat.AddChat(lp, UTSLocalization.Tr("uts.sheriffproof.log_header") + "\n" + string.Join("\n", refusedLog));
                 refusedLog.Clear();
@@ -543,7 +543,7 @@ namespace UsefulTORStuff {
                 var carrier = fiCarrier?.GetValue(null) as PlayerControl;
                 if (!IsShooter(lp) || carrier == null || carrier.PlayerId != lp.PlayerId) { bombSuspect = byte.MaxValue; return; }
                 if (!(fiDetected?.GetValue(null) is bool known) || !known) return;
-                var p = Helpers.playerById(bombSuspect);
+                var p = Fast.ById(bombSuspect);
                 bombSuspect = byte.MaxValue;
                 if (p != null) Grant(p, "handed the shooter the bomb (Maniac)", true);
             } catch { bombSuspect = byte.MaxValue; }
@@ -599,7 +599,7 @@ namespace UsefulTORStuff {
                     if (target == null || caught.Contains(target.PlayerId)) return true;
 
                     __instance.Timer = BlockCooldown != null ? BlockCooldown.getFloat() : 8f;
-                    var hud = HudManager.Instance;
+                    var hud = Fast.Hud;
                     if (hud != null && hud.Chat != null)
                         hud.Chat.AddChat(lp, UTSLocalization.Tr("uts.sheriffproof.refused"));
                     UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] refused the {(role == RoleThief ? "Thief" : "Sheriff")}'s shot on {target.Data?.PlayerName}: no hard proof seen before the first meeting.");

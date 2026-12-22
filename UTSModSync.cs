@@ -108,7 +108,7 @@ namespace UsefulTORStuff {
         // migration changes who "the host" is without any new message arriving, and the board asks
         // for this every frame.
         public static List<SyncRow> Rows() {
-            float now = UnityEngine.Time.realtimeSinceStartup;
+            float now = Time.realtimeSinceStartup;
             if (cacheValid && cache != null && now - cacheTime < 1f) return cache;
             cache = Build();
             cacheValid = true;

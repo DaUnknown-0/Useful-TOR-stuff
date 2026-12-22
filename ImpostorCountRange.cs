@@ -310,7 +310,7 @@ namespace UsefulTORStuff {
                 try {
                     if (Time.unscaledTime < nextCheck) return;
                     nextCheck = Time.unscaledTime + 1f;
-                    if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
+                    if (!Fast.AmHost) return;
                     var opts = GameOptionsManager.Instance.CurrentGameOptions;
                     if (!FeatureEnabled) { RestoreOnce(opts); return; }
 

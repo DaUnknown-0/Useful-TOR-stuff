@@ -133,11 +133,11 @@ namespace UsefulTORStuff {
             var pop = MusicOptionsButton.TorPopUp();
             bool hasButton = false;
             try { if (pop != null) foreach (var tb in pop.GetComponentsInChildren<ToggleButtonBehaviour>(true)) if (tb.name == "UTSMusicNavButton") hasButton = true; } catch { }
-            DiagLog($"mod options: popup {(pop != null && pop.activeSelf)}, music button {hasButton}");
+            DiagLog($"mod options: popup {(Fast.Shown(pop))}, music button {hasButton}");
             yield return DraftMusicUI.DiagShot("options_popup");
             MusicOptionsButton.Open();
             yield return new WaitForSeconds(1.0f);
-            DiagLog($"music panel open outside lobby: {DraftMusicUI.OpenOutsideLobby}, tor popup hidden {(pop != null && !pop.activeSelf)}");
+            DiagLog($"music panel open outside lobby: {DraftMusicUI.OpenOutsideLobby}, tor popup hidden {(pop != null && !Fast.ActiveSelf(pop))}");
             DraftMusicUI.Tab = 1;
             DraftMusic.Changed();
             yield return new WaitForSeconds(0.6f);
@@ -152,7 +152,7 @@ namespace UsefulTORStuff {
             DraftMusicUI.Tab = 0;
             yield return new WaitForSeconds(1.0f);
             var s2 = ThemeSwap.LongMusicSource(null);
-            DiagLog($"after close: tor popup back {(pop != null && pop.activeSelf)}, menu theme playing {(s2 != null ? s2.clip.name : "NONE")}");
+            DiagLog($"after close: tor popup back {(Fast.Shown(pop))}, menu theme playing {(s2 != null ? s2.clip.name : "NONE")}");
             try { if (pop != null) pop.SetActive(false); opts?.Close(); } catch { }
             yield return new WaitForSeconds(0.5f);
 
@@ -161,25 +161,25 @@ namespace UsefulTORStuff {
                 if (host == null) DiagLog("no HostLocalGameButton");
                 else {
                     // OnClick runs a coroutine on the button itself: an inactive menu would swallow it silently
-                    for (var tr = host.transform; tr != null; tr = tr.parent) if (!tr.gameObject.activeSelf) tr.gameObject.SetActive(true);
+                    for (var tr = host.transform; tr != null; tr = tr.parent) if (!Fast.ActiveSelf(tr.gameObject)) tr.gameObject.SetActive(true);
                     host.NetworkMode = NetworkModes.LocalGame;
                     host.OnClick();
                     DiagLog("hosting a local lobby");
                 }
             } catch (Exception e) { DiagLog("host failed: " + e.Message); }
             t0 = Time.realtimeSinceStartup;
-            while (LobbyBehaviour.Instance == null && Time.realtimeSinceStartup - t0 < 45f) yield return null;
+            while (!Fast.LobbyUp && Time.realtimeSinceStartup - t0 < 45f) yield return null;
             yield return new WaitForSeconds(4f);
             string theme = "-";
             try { theme = LobbyBehaviour.Instance?.MapTheme?.name ?? "-"; } catch { }
-            DiagLog($"lobby {(LobbyBehaviour.Instance != null)}, MapTheme '{theme}'");
+            DiagLog($"lobby {(Fast.LobbyUp)}, MapTheme '{theme}'");
             for (int k = 0; k < 4; k++) {                                  // the game's own fade-in, untouched
                 var lt = ThemeSwap.LongMusicSource(null);
                 DiagLog($"lobby theme by itself: volume {(lt != null ? lt.volume.ToString("F2") : "-")}");
                 yield return new WaitForSeconds(3f);
             }
             LogSources();
-            if (LobbyBehaviour.Instance != null) yield return SwapTest("lobby", LobbyMusic.Slot, LobbyMusic.Swap, "space");
+            if (Fast.LobbyUp) yield return SwapTest("lobby", LobbyMusic.Slot, LobbyMusic.Swap, "space");
 
             DiagLog("done");
             yield return new WaitForSeconds(0.5f);

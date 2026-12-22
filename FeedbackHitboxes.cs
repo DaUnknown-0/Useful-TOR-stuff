@@ -48,7 +48,7 @@ internal static class FeedbackHitboxes
     {
         if (!On) return;
         var lp = PlayerControl.LocalPlayer;
-        if (lp == null || MeetingHud.Instance != null) { HideAll(); return; }
+        if (lp == null || Fast.MeetingUp) { HideAll(); return; }
         float now = Time.unscaledTime;
         if (now >= nextScan) { Scan(); nextScan = now + ScanEvery; }
         if (now < nextDraw) return;
@@ -61,7 +61,7 @@ internal static class FeedbackHitboxes
         solid.Clear();
         try {
             foreach (var c in Object.FindObjectsOfType<Collider2D>()) {
-                if (c == null || !c.enabled || c.isTrigger || !c.gameObject.activeInHierarchy) continue;
+                if (c == null || !c.enabled || c.isTrigger || !Fast.ActiveInHierarchy(c.gameObject)) continue;
                 if (c.GetComponentInParent<PlayerControl>() != null) continue;
                 solid.Add(c);
             }
@@ -73,7 +73,7 @@ internal static class FeedbackHitboxes
         used = 0;
         foreach (var c in solid) {
             try {
-                if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) continue;
+                if (c == null || !c.enabled || !Fast.ActiveInHierarchy(c.gameObject)) continue;
                 var b = c.bounds;
                 if (Vector2.Distance(b.ClosestPoint(centre), centre) > Radius) continue;
                 Outline(c);

@@ -116,7 +116,7 @@ namespace UsefulTORStuff {
         public void Update() {
             try {
                 long now = Environment.TickCount64;
-                if (root != null && root.activeSelf && now >= hideAt) root.SetActive(false);
+                if (Fast.Shown(root) && now >= hideAt) root.SetActive(false);
                 (string Source, string Text) item;
                 lock (ErrorToastListener.Gate) {
                     if (ErrorToastListener.Pending.Count == 0) return;

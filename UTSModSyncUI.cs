@@ -76,7 +76,7 @@ namespace UsefulTORStuff {
             // The F1 settings overlay covers the whole screen and this button sits on top of its
             // text. Checked before the poll throttle below so it steps aside in the same frame F1 is
             // pressed instead of lingering for up to half a second.
-            if (lobbyButton != null && lobbyButton.activeSelf && SettingsOverlayView.OverlayOpen()) {
+            if (Fast.Shown(lobbyButton) && SettingsOverlayView.OverlayOpen()) {
                 lobbyButton.SetActive(false);
                 ButtonShown = false;
                 return;
@@ -96,7 +96,7 @@ namespace UsefulTORStuff {
             ButtonShown = shouldShow && lobbyButton != null;
             if (lobbyButton == null) return;
 
-            if (lobbyButton.activeSelf != shouldShow) lobbyButton.SetActive(shouldShow);
+            if (Fast.ActiveSelf(lobbyButton) != shouldShow) lobbyButton.SetActive(shouldShow);
             if (shouldShow) UpdateBadge();
             if (shouldShow && !UTSModSync.NoticeShown) PostNotice();
         }
@@ -110,7 +110,7 @@ namespace UsefulTORStuff {
                 // none exists (same trap as GameStartManager, see LobbyScreen).
                 if (!DestroyableSingleton<HudManager>.InstanceExists) return;
                 var hud = HudManager.Instance;
-                if (hud == null || hud.Chat == null || PlayerControl.LocalPlayer == null) return;
+                if (hud == null || hud.Chat == null || !Fast.MeUp) return;
                 UTSModSync.NoticeShown = true;
                 hud.Chat.AddChat(PlayerControl.LocalPlayer,
                     UTSLocalization.Tr("uts.modsync.notice_chat", UTSModSync.ActionableCount()));
@@ -127,7 +127,7 @@ namespace UsefulTORStuff {
                     return false;
                 if (SettingsOverlayView.OverlayOpen()) return false;       // F1 overlay owns the screen
                 if (!LobbyScreen.Exists) return false;                    // lobby screen only
-                if (AmongUsClient.Instance == null) return false;
+                if (!Fast.ClientUp) return false;
                 if (AmongUsClient.Instance.AmHost) return false;          // the host syncs nothing
                 if (!UTSModSync.HostReported) return false;               // host has no mod sync
                 // After a download the button stays: it is the way back to the "restart needed" line
@@ -144,7 +144,7 @@ namespace UsefulTORStuff {
             int n = UTSModSync.ActionableCount();
             string label = n > 0 ? n.ToString() : UTSModSync.AnythingFetched ? "!" : "";
             bool show = label.Length > 0;
-            if (badgeImage.gameObject.activeSelf != show) badgeImage.gameObject.SetActive(show);
+            if (Fast.ActiveSelf(badgeImage.gameObject) != show) badgeImage.gameObject.SetActive(show);
             badgeImage.color = n > 0 ? VanillaUI.Red : VanillaUI.Amber;
             VanillaUI.SetText(badgeText, label);
         }

@@ -51,7 +51,7 @@ public class UsefulTORStuffPlugin : BasePlugin
 {
     public const string PluginGuid = "com.tormod.usefultorstuff";
     public const string PluginName = "TOR - Forgotten Fixes";
-    public const string PluginVersion = "1.8.1";
+    public const string PluginVersion = "1.8.1.1";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
 
     // Module byte for the mod-presence handshake (see UsefulVersionHandshake). Since the RPC
@@ -976,8 +976,10 @@ public class UsefulTORStuffPlugin : BasePlugin
         public static void Postfix(PingTracker __instance)
         {
             if (ReferenceEquals(__instance, null) || ReferenceEquals(__instance.text, null) || __instance.text.m_CachedPtr == System.IntPtr.Zero) return;   // no Unity ==: it boxes a bool per call (il2cpp heap), every frame in every mod
+            if (PingMemo.Serve(__instance.text)) { CollectiveIcon.Tick(__instance.text); return; }
             string text = __instance.text.text;
             if (string.IsNullOrEmpty(text)) return;
+            string before = text;
 
             // PERF: the line only changes at a language switch or when the test-version toggle
             // flips. The previous build re-formatted it every frame (Version.ToString + a
@@ -1012,8 +1014,9 @@ public class UsefulTORStuffPlugin : BasePlugin
             // mods write this same field one after another each frame and
             // UnknownsCollective.Render is idempotent within a frame, so at most the first of
             // those writes carries a change. See the same guard in the other five plugins.
-            if (!string.Equals(__instance.text.text, text, StringComparison.Ordinal))
+            if (!string.Equals(before, text, StringComparison.Ordinal))
                 __instance.text.text = text;
+            PingMemo.Remember(before, text);
             CollectiveIcon.Tick(__instance.text);
         }
     }
