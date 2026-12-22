@@ -168,13 +168,13 @@ namespace UsefulTORStuff
             // this panel stops firing, so close it here and unfreeze. Unlocked is kept for the session.
             // LobbyScreen.Exists, never GameStartManager.Instance: the getter constructs a blank
             // instance when none exists (see LobbyScreen in LobbyLeakGuard.cs).
-            if (_panel != null && _panel.activeSelf && !LobbyScreen.Exists)
+            if (Fast.Shown(_panel) && !LobbyScreen.Exists)
             {
                 HidePanel();
                 return;
             }
 
-            if (_panel == null || !_panel.activeSelf) return;
+            if (_panel == null || !Fast.ActiveSelf(_panel)) return;
 
             // The overlay only blocks the mouse — freeze the bean so the host can't walk around or
             // interact with the lobby while the gate is locked.
@@ -388,7 +388,7 @@ namespace UsefulTORStuff
         // panel is up (the same field TOR's Hacker/Trap/etc. use to freeze a player).
         private void FreezeLocalPlayer()
         {
-            try { if (PlayerControl.LocalPlayer != null) PlayerControl.LocalPlayer.moveable = false; }
+            try { if (Fast.MeUp) PlayerControl.LocalPlayer.moveable = false; }
             catch { }
             _frozen = true;
         }
@@ -399,7 +399,7 @@ namespace UsefulTORStuff
         {
             if (!_frozen) return;
             _frozen = false;
-            try { if (PlayerControl.LocalPlayer != null) PlayerControl.LocalPlayer.moveable = true; }
+            try { if (Fast.MeUp) PlayerControl.LocalPlayer.moveable = true; }
             catch { }
         }
 
@@ -549,7 +549,7 @@ namespace UsefulTORStuff
             try { AppDomain.CurrentDomain.SetData(AppKeySubmit, null); } catch { }
 
             if (Open)                           { SetSubmitResult("ok");       return; }
-            if (_panel == null || !_panel.activeSelf) { SetSubmitResult("inactive"); return; }
+            if (_panel == null || !Fast.ActiveSelf(_panel)) { SetSubmitResult("inactive"); return; }
             if (_fetchState != FetchState.Ready)     { SetSubmitResult("notready"); return; }
 
             _inputBuffer = submitted;
@@ -772,7 +772,7 @@ namespace UsefulTORStuff
             public static void Postfix()
             {
                 if (Instance == null) return;
-                if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return;
+                if (!Fast.AmHost) return;
 
                 TrustTick(false);   // before deciding, so the panel never flashes up for a trusted player
 

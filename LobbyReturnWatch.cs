@@ -45,11 +45,11 @@ namespace UsefulTORStuff {
 
         /// <summary>Space the card takes at the top left (for SettingsChangeFeed), 0 while hidden.</summary>
         public static float VisibleHeight() =>
-            root != null && root.activeSelf && cardRect != null ? cardRect.rect.height + 12f : 0f;
+            Fast.Shown(root) && cardRect != null ? cardRect.rect.height + 12f : 0f;
 
         private static bool HostInLobby() {
             var client = AmongUsClient.Instance;
-            return client != null && client.AmHost && LobbyBehaviour.Instance != null && ShipStatus.Instance == null;
+            return client != null && client.AmHost && Fast.LobbyUp && !Fast.ShipUp;
         }
 
         // Driven from SessionStatsUI.Update like the other overlays.
@@ -102,13 +102,13 @@ namespace UsefulTORStuff {
 
         private static void Render(List<(string Name, float Seconds)> list) {
             if (list.Count == 0) {
-                if (root != null && root.activeSelf) root.SetActive(false);
+                if (Fast.Shown(root)) root.SetActive(false);
                 shown = "";
                 return;
             }
             if (root == null) Build();
             if (root == null) return;
-            if (!root.activeSelf) root.SetActive(true);
+            if (!Fast.ActiveSelf(root)) root.SetActive(true);
             var lines = list.Take(MaxLines).Select(x =>
                 $"{x.Name.Replace("<", "").Replace(">", "")}<pos=78%><color=#8C9AAD>{Clock(x.Seconds)}</color>").ToList();
             if (list.Count > MaxLines)

@@ -466,7 +466,7 @@ namespace UsefulTORStuff {
                     runningField = type != null ? AccessTools.Field(type, "isRunning") : null;
                     if (runningField == null) Warn("RoleDraft.isRunning not found, draft music stays TOR's.");
                 }
-                return runningField != null && (bool)runningField.GetValue(null);
+                return runningField != null && Fast.Bool(runningField);
             } catch { return false; }
         }
 

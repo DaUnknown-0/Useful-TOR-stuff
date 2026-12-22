@@ -370,7 +370,7 @@ namespace UsefulTORStuff {
             nextImpCheck = Time.unscaledTime + 2f;
             bool all = true;
             try {
-                foreach (var p in PlayerControl.AllPlayerControls) {
+                foreach (var p in Fast.Players) {
                     if (p == null || p.Data == null || p.Data.Disconnected || p.Data.Role == null || !p.Data.Role.IsImpostor) continue;
                     if (p == PlayerControl.LocalPlayer) continue;
                     var c = AmongUsClient.Instance.GetClientFromCharacter(p);
@@ -472,7 +472,7 @@ namespace UsefulTORStuff {
             }
             if (chanceSabEnabledField == null) return;
             try {
-                if ((bool)chanceSabEnabledField.GetValue(null)) {
+                if (Fast.Bool(chanceSabEnabledField)) {
                     chanceSabEnabledField.SetValue(null, false);
                     if (!warnedConflict) {
                         warnedConflict = true;
@@ -580,7 +580,7 @@ namespace UsefulTORStuff {
                         // A sabotage just started -> count the use of the activated type (global) and,
                         // on the host, stamp the configured duration onto the deadly sabotage.
                         CountActivation(__instance);
-                        if (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost)
+                        if (Fast.AmHost)
                             ApplyDeadlyDurations(__instance);
                     }
                     if (active) {
@@ -602,7 +602,7 @@ namespace UsefulTORStuff {
                         // Only when every Impostor runs this mod (User 04.10.): one without it is not
                         // gated by our per-type timers, and an idle-pinned shared timer gave him no
                         // sabotage cooldown at all. Then the shared vanilla timer stays as it is.
-                        if (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost && AllImpostorsHaveMod())
+                        if (Fast.AmHost && AllImpostorsHaveMod())
                             sab.Timer = SiphonerBlockActive() ? SiphonerBlockRemaining() : -1f;
 
                         if (prevActive) {

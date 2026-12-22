@@ -272,7 +272,7 @@ namespace UsefulTORStuff {
         private static InfectedOverlay OpenSabotageMap() {
             try {
                 CloseMinigame();
-                HudManager.Instance.ToggleMapVisible(new MapOptions { Mode = MapOptions.Modes.Sabotage });
+                Fast.Hud.ToggleMapVisible(new MapOptions { Mode = MapOptions.Modes.Sabotage });
                 return MapBehaviour.Instance != null ? MapBehaviour.Instance.infectedOverlay : null;
             } catch (Exception e) { Log("FAIL", "sabmap", "open failed: " + e.Message); return null; }
         }

@@ -24,7 +24,7 @@ namespace UsefulTORStuff {
             private static void Prefix(out Dictionary<byte, byte> __state) {
                 __state = Snitch.playerRoomMap;
                 var local = PlayerControl.LocalPlayer;
-                var tracker = HudManager.Instance != null ? HudManager.Instance.roomTracker : null;
+                var tracker = Fast.Hud != null ? Fast.Hud.roomTracker : null;
                 if (local != null && tracker != null && __state != null)
                     __state[local.PlayerId] = tracker.LastRoom != null ? (byte)tracker.LastRoom.RoomId : byte.MinValue;
             }
@@ -42,14 +42,19 @@ namespace UsefulTORStuff {
         // Audit 16.11. TOR-055: Besitzer und Vollstaendigkeit auch bei nichtleerem Cache pruefen.
         [HarmonyPatch]
         private static class MapSystems {
-            private static readonly FieldInfo systems = AccessTools.Field(typeof(TheOtherRoles.Utilities.MapUtilities), "_systems");
+            private static readonly AccessTools.FieldRef<Dictionary<SystemTypes, Il2CppSystem.Object>> cacheField =
+                AccessTools.StaticFieldRefAccess<Dictionary<SystemTypes, Il2CppSystem.Object>>(
+                    AccessTools.Field(typeof(TheOtherRoles.Utilities.MapUtilities), "_systems"));
+            // Dictionary.Count is count - freeCount; as fields they are read without a call and a box (~2 calls per frame)
+            private static int Live<TK, TV>(Il2CppSystem.Collections.Generic.Dictionary<TK, TV> d) => d.count - d.freeCount;
             private static ShipStatus owner;
             private static MethodBase TargetMethod() => AccessTools.PropertyGetter(typeof(TheOtherRoles.Utilities.MapUtilities), "Systems");
             private static void Prefix() {
-                var current = ShipStatus.Instance;
-                var cache = (Dictionary<SystemTypes, Il2CppSystem.Object>)systems.GetValue(null);
-                if (current == null || owner != current || TheOtherRoles.Utilities.MapUtilities.CachedShipStatus != current ||
-                    cache.Count != current.Systems.Count) cache.Clear();
+                var current = Fast.Ship.Value;
+                var cache = cacheField();
+                if (Fast.Dead(current) || !Fast.Same(owner, current) || !Fast.Same(TheOtherRoles.Utilities.MapUtilities.CachedShipStatus, current)
+                    || cache.Count != Live(current.Systems)) cache.Clear();
+                else return;   // same ship, complete: owner and TOR's reference already say so
                 owner = current;
                 TheOtherRoles.Utilities.MapUtilities.CachedShipStatus = current;
             }

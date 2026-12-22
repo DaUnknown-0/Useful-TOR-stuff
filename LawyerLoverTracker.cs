@@ -117,7 +117,7 @@ namespace UsefulTORStuff {
             public static void Postfix(MapBehaviour __instance) {
                 try {
                     var target = GetTarget(out bool meetingAllowed);
-                    bool meeting = MeetingHud.Instance != null;
+                    bool meeting = Fast.MeetingUp;
 
                     bool show;
                     Vector3 worldPos = Vector3.zero;
@@ -143,7 +143,7 @@ namespace UsefulTORStuff {
                     }
 
                     if (!show) {
-                        if (marker != null && marker.gameObject.activeSelf) marker.gameObject.SetActive(false);
+                        if (marker != null && Fast.ActiveSelf(marker.gameObject)) marker.gameObject.SetActive(false);
                         return;
                     }
 
@@ -171,7 +171,7 @@ namespace UsefulTORStuff {
                             lastColorAppliedColorId = colorId;
                         }
                     }
-                    if (!marker.gameObject.activeSelf) marker.gameObject.SetActive(true);
+                    if (!Fast.ActiveSelf(marker.gameObject)) marker.gameObject.SetActive(true);
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[LawyerLoverTracker] MapBehaviour postfix failed: {e}");
                 }
@@ -186,7 +186,7 @@ namespace UsefulTORStuff {
         private static float nextTrack;
 
         private static void TrackTick() {
-            if (MeetingHud.Instance != null || Time.time < nextTrack) return;
+            if (Fast.MeetingUp || Time.time < nextTrack) return;
             nextTrack = Time.time + 0.25f;
             var target = GetTarget(out _);
             if (target == null || target.transform == null) return;
@@ -200,7 +200,7 @@ namespace UsefulTORStuff {
             public static void Postfix(HudManager __instance) {
                 try {
                     TrackTick();
-                    if (MeetingHud.Instance == null || __instance == null || __instance.MapButton == null) return;
+                    if (!Fast.MeetingUp || __instance == null || __instance.MapButton == null) return;
                     GetTarget(out bool meetingAllowed);
                     if (meetingAllowed && cachedValid)
                         __instance.MapButton.gameObject.SetActive(true);

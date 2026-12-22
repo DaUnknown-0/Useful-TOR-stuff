@@ -126,7 +126,7 @@ namespace UsefulTORStuff {
             }
             if (!recording) return;
 
-            bool meeting = MeetingHud.Instance != null || ExileController.Instance != null;
+            bool meeting = Fast.MeetingUp || Fast.ExileUp;
             // Audit 16.11. UTS-2-04/05: Tote vor der Meeting-Kante erfassen.
             if (meeting && !inMeeting) { PollDeaths(); events.Add(MeetingEvent()); }
             inMeeting = meeting;
@@ -166,18 +166,24 @@ namespace UsefulTORStuff {
 
         private static int samples;
 
+        private static bool Known(byte id) {
+            foreach (var t in tracks) if (t.Id == id) return true;
+            return false;
+        }
+
         private static void Sample() {
             // players who show up late (freeplay dummies spawn after the ship) join with an empty past
-            foreach (var p in PlayerControl.AllPlayerControls.ToArray()) {
-                if (p == null || p.Data == null || p.Data.Disconnected || tracks.Any(t => t.Id == p.PlayerId)) continue;
+            foreach (var p in Fast.Players) {
+                if (Fast.Dead(p) || Known(p.PlayerId) || p.Data == null || p.Data.Disconnected) continue;
                 var nt = new Track { Id = p.PlayerId, Name = p.Data.PlayerName ?? "?", Col = SessionStatsUI.PlayerColor(p) };
                 for (int i = 0; i < samples; i++) { nt.P.Add(new Vector2(float.NaN, float.NaN)); nt.Vent.Add(false); }
                 tracks.Add(nt);
             }
             samples++;
             foreach (var t in tracks) {
-                var p = TheOtherRoles.Helpers.playerById(t.Id);
-                if (p == null || p.Data == null || p.Data.IsDead || p.Data.Disconnected) {
+                var p = Fast.ById(t.Id);
+                var d = Fast.Data(p);
+                if (d == null || d.IsDead || d.Disconnected) {
                     t.P.Add(new Vector2(float.NaN, float.NaN));
                     t.Vent.Add(false);
                     continue;
@@ -191,7 +197,7 @@ namespace UsefulTORStuff {
                         if (p.cosmetics?.nameText != null) t.NameDy = p.cosmetics.nameText.transform.position.y - p.transform.position.y;
                     } catch { }
                 }
-                t.P.Add(p.transform.position);
+                t.P.Add(Fast.Position(p.transform));
                 t.Vent.Add(p.inVent);
             }
             MarkersSample();
@@ -331,7 +337,6 @@ namespace UsefulTORStuff {
                 if (!shader.StartsWith("Sprites/Default")) {
                     // Raw RGBA32 bytes, mixed in plain C#: Color.Lerp/new Color32 per pixel went through the
                     // il2cpp bridge (~1.4M boxed calls, the heap grew by up to 22 MB at every round end, 18.11.).
-                    var px = mapTex.GetRawTextureData();
                     // lookup per green value: room colour (0.16, 0.32, 0.78) towards white
                     var lr = new byte[256]; var lg = new byte[256]; var lb = new byte[256];
                     for (int g = 0; g < 256; g++) {
@@ -340,12 +345,20 @@ namespace UsefulTORStuff {
                         lg[g] = (byte)((0.32f + 0.68f * t) * 255f);
                         lb[g] = (byte)((0.78f + 0.22f * t) * 255f);
                     }
-                    int n = px.Length;
-                    for (int i = 0; i + 3 < n; i += 4) {
-                        byte gv = px[i + 1];
-                        px[i] = lr[gv]; px[i + 1] = lg[gv]; px[i + 2] = lb[gv];
+                    // in the texture's own memory: GetRawTextureData put a copy of up to 6 MB on the il2cpp heap
+                    var raw = Fast.Pixels(mapTex, w * h * 4);
+                    if (raw != IntPtr.Zero) unsafe {
+                        byte* q = (byte*)raw, end = q + w * h * 4;
+                        for (; q < end; q += 4) { byte gv = q[1]; q[0] = lr[gv]; q[1] = lg[gv]; q[2] = lb[gv]; }
+                    } else {
+                        var px = mapTex.GetRawTextureData();
+                        int n = px.Length;
+                        for (int i = 0; i + 3 < n; i += 4) {
+                            byte gv = px[i + 1];
+                            px[i] = lr[gv]; px[i + 1] = lg[gv]; px[i + 2] = lb[gv];
+                        }
+                        mapTex.LoadRawTextureData(px);
                     }
-                    mapTex.LoadRawTextureData(px);
                 }
                 mapTex.Apply(false, true);
                 UsefulTORStuffPlugin.Logger?.LogInfo($"[RoundReplay] map image from '{bg.name}', shader '{shader}', {(shader.StartsWith("Sprites/Default") ? "kept" : "recoloured")}.");
@@ -392,7 +405,7 @@ namespace UsefulTORStuff {
         private static bool RecordingAllowed() {
             try {
                 if (DiagViewer != null && DiagViewer.Value) return true;
-                if (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost) return Enabled != null && Enabled.getBool();
+                if (Fast.AmHost) return Enabled != null && Enabled.getBool();
                 return UTSGate.Bool(Enabled);
             } catch { return true; }
         }
@@ -705,7 +718,7 @@ namespace UsefulTORStuff {
                 if (t.P.Count == 0 || i >= t.P.Count) { d.Dot.gameObject.SetActive(false); continue; }
                 var a = t.P[Mathf.Clamp(i, 0, t.P.Count - 1)];
                 bool alive = !float.IsNaN(a.x);
-                if (d.Dot.gameObject.activeSelf != alive) d.Dot.gameObject.SetActive(alive);
+                if (Fast.ActiveSelf(d.Dot.gameObject) != alive) d.Dot.gameObject.SetActive(alive);
                 if (!alive) continue;
                 var b = i + 1 < t.P.Count ? t.P[i + 1] : a;
                 var pos = float.IsNaN(b.x) ? a : Vector2.Lerp(a, b, u);
@@ -735,7 +748,7 @@ namespace UsefulTORStuff {
                     visionShown = true;
                 }
             }
-            if (visionRt != null && visionRt.gameObject.activeSelf != visionShown) visionRt.gameObject.SetActive(visionShown);
+            if (visionRt != null && Fast.ActiveSelf(visionRt.gameObject) != visionShown) visionRt.gameObject.SetActive(visionShown);
             MarkersAnimate(i);
             bool world = WorldAnimate(pt, i, u);
             // the wheel scrolls the event list under the mouse, zooms the real map view otherwise
@@ -766,14 +779,14 @@ namespace UsefulTORStuff {
             }
             foreach (var (e, m) in marks) {
                 bool on = e.T <= viewT;
-                if (m.activeSelf != on) m.SetActive(on);
+                if (Fast.ActiveSelf(m) != on) m.SetActive(on);
             }
             // banner: the newest event the filters let through, within the last 3 s of replay time
             // (hidden while the meeting card covers the map)
             var ev = shownEvs.LastOrDefault(e => e.T <= viewT && viewT - e.T < 3f);
             if (CardShown()) ev = null;
             if (banner != null) {
-                if (banner.activeSelf != (ev != null)) banner.SetActive(ev != null);
+                if (Fast.ActiveSelf(banner) != (ev != null)) banner.SetActive(ev != null);
                 if (ev != null) {
                     string text = ev.Text + SeenSuffix(ev, pt);
                     if (bannerText.text != text) bannerText.text = text;
@@ -808,7 +821,7 @@ namespace UsefulTORStuff {
         private static void DiagTick() {
             if (DiagViewer == null || !DiagViewer.Value) return;
             DiagShot();
-            if (ShipStatus.Instance == null) { diagAt = -1f; return; }
+            if (!Fast.ShipUp) { diagAt = -1f; return; }
             if (!recording && !ready) return;
             if (diagAt < 0f) { diagAt = Time.realtimeSinceStartup + 12f; diagStep = 0; diagIngameT = -1f; diagIngameT2 = -1f; diagSecond = false; return; }
             if (diagAt == 0f) return;

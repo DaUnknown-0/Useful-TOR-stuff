@@ -35,7 +35,7 @@ namespace UsefulTORStuff {
         internal static string CurrentKey => Swap.CurrentKey;
 
         private static bool InLobby() {
-            try { return LobbyBehaviour.Instance != null; } catch { return false; }
+            try { return Fast.LobbyUp; } catch { return false; }
         }
 
         // The lobby's own theme clip first; otherwise the usual long looping music source.

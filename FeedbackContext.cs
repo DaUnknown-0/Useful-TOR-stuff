@@ -23,9 +23,9 @@ internal static class FeedbackContext
     /// <summary>Called every frame: notices a new round to start its clock.</summary>
     internal static void Tick()
     {
-        var ship = ShipStatus.Instance;
-        if (ship == null) { roundShip = null; roundStart = -1f; return; }
-        if (ship != roundShip) { roundShip = ship; roundStart = Time.time; }
+        var ship = Fast.Ship.Value;
+        if (Fast.Dead(ship)) { roundShip = null; roundStart = -1f; return; }
+        if (!Fast.Same(ship, roundShip)) { roundShip = ship; roundStart = Time.time; }
     }
 
     internal static string MapKey()
@@ -60,14 +60,14 @@ internal static class FeedbackContext
 
     internal static string Phase()
     {
-        if (ShipStatus.Instance == null) return "lobby";
-        if (MeetingHud.Instance != null || ExileController.Instance != null) return "meeting";
+        if (!Fast.ShipUp) return "lobby";
+        if (Fast.MeetingUp || Fast.ExileUp) return "meeting";
         return "round";
     }
 
     internal static bool Ghost()
     {
-        try { return PlayerControl.LocalPlayer?.Data != null && PlayerControl.LocalPlayer.Data.IsDead; }
+        try { return Fast.Data(Fast.Me) != null && PlayerControl.LocalPlayer.Data.IsDead; }
         catch { return false; }
     }
 

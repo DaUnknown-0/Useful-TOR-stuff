@@ -65,7 +65,7 @@ namespace UsefulTORStuff {
                     dueAt.Remove(kind);
                     var lp = PlayerControl.LocalPlayer;
                     if (lp == null || lp.Data == null || lp.Data.IsDead) return;
-                    if (ShipStatus.Instance == null || LobbyBehaviour.Instance != null) return;
+                    if (!Fast.ShipUp || Fast.LobbyUp) return;
                     bool still = kind == Kind.Newcomer ? NewcomerShield.IsShielded(lp.PlayerId) : EarlyDeathShield.IsShielded(lp.PlayerId);
                     if (!still) return;
                     shownAt[kind] = now;

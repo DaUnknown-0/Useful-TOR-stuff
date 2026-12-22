@@ -72,7 +72,7 @@ internal static class FFKillCheckGuard
             _tickAt = now;
             try
             {
-                if (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null) return;
+                if (!Fast.ShipUp || !Fast.MeUp) return;
                 if (!MultiModifiers.AnyWholeArmor()) return;
             }
             catch { return; }

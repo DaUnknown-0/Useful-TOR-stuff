@@ -76,7 +76,7 @@ namespace UsefulTORStuff {
         private static int diagStep;
 
         private static void DiagTick() {
-            if (DiagTest == null || !DiagTest.Value || ShipStatus.Instance == null || PlayerControl.LocalPlayer == null) return;
+            if (DiagTest == null || !DiagTest.Value || !Fast.ShipUp || !Fast.MeUp) return;
             if (diagStart < 0f) { diagStart = Time.time; diagStep = 0; return; }
             float t = Time.time - diagStart;
             var lp = PlayerControl.LocalPlayer;
@@ -89,9 +89,9 @@ namespace UsefulTORStuff {
                 owner = 255; nextOwnerLookup = 0f;
                 var ship = ShipStatus.Instance;
                 var ec = UnityEngine.Object.Instantiate(ship.ExileCutscenePrefab);
-                ec.transform.SetParent(HudManager.Instance.transform, false);
+                ec.transform.SetParent(Fast.Hud.transform, false);
                 ec.transform.localPosition = new Vector3(0f, 0f, -60f);
-                HudManager.Instance.SetHudActive(false);
+                Fast.Hud.SetHudActive(false);
                 ec.BeginForGameplay(lp.Data, false);
                 UsefulTORStuffPlugin.Logger?.LogInfo($"[EasterEgg] diag: eject started, line '{ec.completeString}'");
             } else if (diagStep == 1 && t > 16f) {
@@ -143,7 +143,7 @@ namespace UsefulTORStuff {
             return false;
         }
 
-        private static PlayerControl Owner() => owner == 255 ? null : TheOtherRoles.Helpers.playerById(owner);
+        private static PlayerControl Owner() => owner == 255 ? null : Fast.ById(owner);
 
         private const string Green = "#4ADE80";
 
@@ -210,33 +210,34 @@ namespace UsefulTORStuff {
             public static void Postfix() {
                 try { DiagTick(); } catch (Exception e) { UsefulTORStuffPlugin.Logger?.LogWarning($"[EasterEgg] diag: {e.Message}"); }
                 try {
-                    var ship = ShipStatus.Instance;
-                    if (ship == null) { if (game != null) ResetFor(null); return; }
-                    if (ship != game) ResetFor(ship);
+                    var ship = Fast.Ship.Value;
+                    if (Fast.Dead(ship)) { if (Fast.Alive(game)) ResetFor(null); return; }
+                    if (!Fast.Same(ship, game)) ResetFor(ship);
 
                     // the author's PlayerId, looked up now and then (players can still be arriving at the start)
                     if (owner == 255 && Time.time >= nextOwnerLookup) {
                         nextOwnerLookup = Time.time + 2f;
-                        foreach (var p in PlayerControl.AllPlayerControls)
+                        foreach (var p in Fast.Players)
                             if (IsOwner(p)) { owner = p.PlayerId; break; }
                     }
                     var me = Owner();
-                    if (me == null || me.Data == null) return;
+                    var info = Fast.Data(me);
+                    if (info == null) return;
 
                     // death first, then the round count: a death on the exile screen still counts as round one
-                    if (!coding && me.Data.IsDead && meetingsDone == 0) {
+                    if (!coding && info.IsDead && meetingsDone == 0) {
                         coding = true;
                         UsefulTORStuffPlugin.Logger?.LogInfo("[EasterEgg] the author died in round one: Coding...");
                     }
                     if (coding && diedAt < 0f) diedAt = Time.time;
                     if (coding) progress = GameProgress();
-                    bool meeting = MeetingHud.Instance != null || ExileController.Instance != null;
+                    bool meeting = Fast.MeetingUp || Fast.ExileUp;
                     if (inMeeting && !meeting) { meetingsDone++; exileLine = false; }
                     inMeeting = meeting;
 
-                    if (coding && me.Data.IsDead && me.cosmetics != null && me.cosmetics.nameText != null)
-                        me.cosmetics.nameText.text = CodingText();
-                    try { LaptopTick(me, coding && me.Data.IsDead && !meeting); } catch (Exception e) { LogOnce("laptop", e); }
+                    if (coding && info.IsDead && me.cosmetics != null && me.cosmetics.nameText != null)
+                        Fast.SetText(me.cosmetics.nameText, CodingText());
+                    try { LaptopTick(me, coding && info.IsDead && !meeting); } catch (Exception e) { LogOnce("laptop", e); }
                     try { GagTick(me, meeting); } catch (Exception e) { LogOnce("gag", e); }
                     try { ExileCursorTick(); } catch { }
                 } catch { }
@@ -331,7 +332,7 @@ namespace UsefulTORStuff {
                 laptopSr = laptop.AddComponent<SpriteRenderer>();
             }
             bool visible = me.Visible;
-            if (laptop.activeSelf != visible) laptop.SetActive(visible);
+            if (Fast.ActiveSelf(laptop) != visible) laptop.SetActive(visible);
             bool flip = false;
             try { flip = me.cosmetics.currentBodySprite.BodySprite.flipX; } catch { }
             float dir = flip ? -1f : 1f;

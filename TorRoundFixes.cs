@@ -4,7 +4,7 @@
 
 /*
  * TorRoundFixes - silent behavioural bugfixes in TOR itself (AUDIT-2026-08-15; no. 4, the repeated
- * version handshake, added 19.12.2026 and documented at its class). Unlike
+ * version handshake, and no. 5, the guest's map id, both added 19.12.2026 and documented at their class). Unlike
  * TorNullGuards these do not crash or freeze anything; they just make the round play out
  * differently from what TOR's own documented behaviour promises. All three are option-less and
  * NOT behind UTSGate: they only restore TOR's own stated intent, so there is nothing to gate.
@@ -160,6 +160,34 @@ namespace UsefulTORStuff {
             }
         }
 
+        // ── 5) A settings sync must not change a guest's map ───────────────────────────────────
+        // TOR's options "Map" of Hide'n'Seek (3020) and Prop Hunt (4020) carry an onChange that writes the
+        // vanilla map id, and updateSelection runs onChange on every client, also for a selection the host
+        // shares. Every ShareOptions packet therefore set the guest's map to the Hide'n'Seek or Prop Hunt
+        // map, whatever the host had picked (report 19.12.: guests always saw Mira in the lobby, the round
+        // replay named Mira on Polus, and TOR's isMira/isPolus checks were wrong for the whole round; DuoTest
+        // "dyn": host Polus, guests 0 after the start sync). Only the host may choose the map: on a guest the
+        // map id from before the update is put back. TOR's own start (DynamicMapOption) still sets the
+        // Hide'n'Seek and Prop Hunt map on every client.
+        [HarmonyPatch(typeof(CustomOption), nameof(CustomOption.updateSelection))]
+        static class GuestMapIdGuard {
+            public static void Prefix(CustomOption __instance, out int __state) {
+                __state = -1;
+                try {
+                    if (__instance == null || (__instance.id != 3020 && __instance.id != 4020)) return;
+                    if (AmongUsClient.Instance == null || AmongUsClient.Instance.AmHost) return;
+                    __state = GameOptionsManager.Instance.currentNormalGameOptions.MapId;
+                } catch { __state = -1; }
+            }
+            public static void Postfix(int __state) {
+                if (__state < 0) return;
+                try {
+                    var opts = GameOptionsManager.Instance.currentNormalGameOptions;
+                    if (opts.MapId != __state) opts.MapId = (byte)__state;
+                } catch { }
+            }
+        }
+
         // ── 4) TOR's version handshake gets two more chances before TOR's 10 s kick ────────────
         // TOR sends its handshake once on lobby entry and once per join. A single lost or refused
         // copy (report 18.12.: a guest re-entering the lobby) leaves the guest without the host's
@@ -173,7 +201,7 @@ namespace UsefulTORStuff {
             private static int next;
 
             private static void Arm() {
-                armedAt = UnityEngine.Time.realtimeSinceStartup;
+                armedAt = Time.realtimeSinceStartup;
                 next = 0;
             }
 
@@ -191,11 +219,11 @@ namespace UsefulTORStuff {
             static class Tick {
                 public static void Postfix() {
                     if (armedAt < 0f || next >= Delays.Length) return;
-                    if (UnityEngine.Time.realtimeSinceStartup - armedAt < Delays[next]) return;
+                    if (Time.realtimeSinceStartup - armedAt < Delays[next]) return;
                     next++;
                     try {
                         var client = AmongUsClient.Instance;
-                        if (client == null || PlayerControl.LocalPlayer == null) return;
+                        if (client == null || !Fast.MeUp) return;
                         if (client.GameState != InnerNet.InnerNetClient.GameStates.Joined) return;
                         Helpers.shareGameVersion();
                     } catch (Exception e) {

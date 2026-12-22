@@ -109,7 +109,7 @@ namespace UsefulTORStuff {
             public static void Postfix(ChatController __instance, [HarmonyArgument(0)] PlayerControl sourcePlayer,
                                        [HarmonyArgument(1)] string chatText) {
                 try {
-                    var hud = HudManager.Instance;
+                    var hud = Fast.Hud;
                     if (hud == null || __instance != hud.Chat) return;
                     var bubble = NewestBubble(__instance);
                     if (bubble == null || bubble.Pointer == lastBefore) return;   // nothing was added (blocked line)
@@ -157,7 +157,7 @@ namespace UsefulTORStuff {
             if (bubble.Background.color == Tint) bubble.Background.color = orig;
         }
 
-        internal static bool BadgeVisible => badge != null && badge.activeSelf;
+        internal static bool BadgeVisible => Fast.Shown(badge);
 
         private static void ShowBadge(ChatController chat, bool on) {
             if (!on) { if (badge != null) badge.SetActive(false); return; }
@@ -190,7 +190,7 @@ namespace UsefulTORStuff {
         private static class ChatUpdatePatch {
             public static void Postfix(ChatController __instance) {
                 try {
-                    if (badge == null || !badge.activeSelf) return;
+                    if (badge == null || !Fast.ActiveSelf(badge)) return;
                     if (__instance.IsOpenOrOpening) badge.SetActive(false);
                 } catch { }
             }
@@ -229,14 +229,14 @@ namespace UsefulTORStuff {
             }
             try {
                 var popover = UnityEngine.Object.FindObjectOfType<FreeplayPopover>(true);
-                for (var t = popover.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                for (var t = popover.transform; t != null; t = t.parent) if (!Fast.ActiveSelf(t.gameObject)) t.gameObject.SetActive(true);
                 popover.Show();
                 popover.PlayMap(MapNames.Skeld);
                 Log("diag: freeplay started");
             } catch (Exception e) { Log($"diag: FAIL freeplay {e.Message}"); Log("diag: all done"); yield break; }
 
             t0 = Time.time;
-            while (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null || HudManager.Instance == null) {
+            while (!Fast.ShipUp || !Fast.MeUp || Fast.Hud == null) {
                 if (Time.time - t0 > 60f) { Log("diag: FAIL no ship"); Log("diag: all done"); yield break; }
                 yield return null;
             }
@@ -245,7 +245,7 @@ namespace UsefulTORStuff {
             Directory.CreateDirectory(dir);
             ExtraNames.Value = "Captain";
             string me = PlayerControl.LocalPlayer.Data.PlayerName;
-            Log($"diag: local name '{me}', dummies {PlayerControl.AllPlayerControls.Count - 1}");
+            Log($"diag: local name '{me}', dummies {Fast.PlayerCount - 1}");
 
             // word-boundary checks without the game
             Regex dummyRx;
@@ -258,10 +258,10 @@ namespace UsefulTORStuff {
             try { PlayerControl.LocalPlayer.CmdReportDeadBody(null); Log("diag: meeting called"); }
             catch (Exception e) { Log($"diag: FAIL meeting {e.Message}"); }
             t0 = Time.time;
-            while (MeetingHud.Instance == null && Time.time - t0 < 15f) yield return null;
+            while (!Fast.MeetingUp && Time.time - t0 < 15f) yield return null;
             yield return new WaitForSeconds(7f);   // intro over
 
-            var chat = HudManager.Instance.Chat;
+            var chat = Fast.Hud.Chat;
             try { if (!chat.IsOpenOrOpening) chat.Toggle(); } catch (Exception e) { Log($"diag: chat toggle {e.Message}"); }
             yield return new WaitForSeconds(1.2f);
             int before = MentionCount;

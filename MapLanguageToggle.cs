@@ -145,13 +145,13 @@ namespace UsefulTORStuff {
             public static void Postfix(MapBehaviour __instance) {
                 try {
                     // meeting-only, like the map ping (the round map stays untouched)
-                    if (MeetingHud.Instance == null) {
-                        if (root != null && root.activeSelf) { SetOpen(false); root.SetActive(false); }
+                    if (!Fast.MeetingUp) {
+                        if (Fast.Shown(root)) { SetOpen(false); root.SetActive(false); }
                         return;
                     }
                     Ensure(__instance);
                     if (root == null) return;
-                    if (!root.activeSelf) root.SetActive(true);
+                    if (!Fast.ActiveSelf(root)) root.SetActive(true);
                     Refit(__instance);
                     HandleClick();
                 } catch (Exception e) {

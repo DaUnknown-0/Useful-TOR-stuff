@@ -100,6 +100,7 @@ namespace UsefulTORStuff {
         // Prefix for CheckAndEndGameForImpostorWin: suppress the Impostor parity win while gated.
         public static bool ImpostorWinPrefix(ref bool __result) {
             try {
+                if (!Armed()) return true;
                 CountAlive(out int total, out int impAlive, out int _);
                 if (ShouldSuppress(impAlive, total)) { __result = false; return false; }
             } catch (Exception e) {
@@ -111,6 +112,7 @@ namespace UsefulTORStuff {
         // Prefix for CheckAndEndGameForJackalWin: suppress the Jackal parity win while gated.
         public static bool JackalWinPrefix(ref bool __result) {
             try {
+                if (!Armed()) return true;
                 CountAlive(out int total, out int _, out int jackalAlive);
                 if (ShouldSuppress(jackalAlive, total)) { __result = false; return false; }
             } catch (Exception e) {
@@ -123,8 +125,12 @@ namespace UsefulTORStuff {
             var s = Sheriff.sheriff;
             // A disconnected Sheriff keeps IsDead == false and TOR never clears Sheriff.sheriff on a
             // disconnect, so without this check he would block the parity win for the rest of the game.
-            return s != null && s.Data != null && !s.Data.IsDead && !s.Data.Disconnected;
+            var d = Fast.Data(s);
+            return d != null && !d.IsDead && !d.Disconnected;
         }
+
+        // The questions that settle the matter without counting anybody (asked twice a frame, usually "no").
+        private static bool Armed() => Option != null && UTSGate.Bool(Option) && (SheriffAlive() || HunterAlive());
 
         // Unknown's Collection's Hunter is a promoted Sheriff and shoots by exactly the same rules, so
         // he keeps the parity win suppressed just like the Sheriff he was. He needs his own probe:
@@ -157,7 +163,7 @@ namespace UsefulTORStuff {
             }
             if (hunterField == null || hunterActiveField == null) return false;
             try {
-                if (!(bool)hunterActiveField.GetValue(null)) return false;   // no hunt this round
+                if (!Fast.Bool(hunterActiveField)) return false;   // no hunt this round
                 var h = hunterField.GetValue(null) as PlayerControl;
                 return h != null && h.Data != null && !h.Data.IsDead && !h.Data.Disconnected;
             } catch {
@@ -171,17 +177,16 @@ namespace UsefulTORStuff {
             var gd = GameData.Instance;
             if (gd == null) return;
             foreach (var pi in gd.AllPlayers.GetFastEnumerator()) {
-                if (pi == null || pi.Disconnected || pi.IsDead) continue;
+                if (Fast.Dead(pi) || pi.Disconnected || pi.IsDead) continue;
                 total++;
-                if (pi.Role != null && pi.Role.IsImpostor) impAlive++;
-                if (Jackal.jackal != null && Jackal.jackal.PlayerId == pi.PlayerId) jackalAlive++;
-                if (Sidekick.sidekick != null && Sidekick.sidekick.PlayerId == pi.PlayerId) jackalAlive++;
+                if (Fast.Alive(pi.Role) && pi.Role.IsImpostor) impAlive++;
+                if (Fast.Alive(Jackal.jackal) && Jackal.jackal.PlayerId == pi.PlayerId) jackalAlive++;
+                if (Fast.Alive(Sidekick.sidekick) && Sidekick.sidekick.PlayerId == pi.PlayerId) jackalAlive++;
             }
         }
 
         private static bool ShouldSuppress(int killerAlive, int totalAlive) {
-            if (Option == null || !UTSGate.Bool(Option)) return false;   // option off
-            if (!SheriffAlive() && !HunterAlive()) return false;      // nobody left to break parity
+            // option off, or nobody left to break parity: Armed() has already said no
             bool outnumber = killerAlive > (totalAlive - killerAlive);
             // Scope 0 ("At Exact Parity Only"): when killers truly outnumber crew, a Sheriff kill
             // can't break parity, so let the win fire. Scope 1 ("Always"): block while Sheriff alive.

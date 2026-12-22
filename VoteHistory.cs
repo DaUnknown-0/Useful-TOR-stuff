@@ -78,7 +78,7 @@ namespace UsefulTORStuff {
                     fiGhostsSeeVotes = typeof(CustomOption).Assembly.GetType("TheOtherRoles.TORMapOptions")
                         ?.GetField("ghostsSeeVotes", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
                 }
-                return fiGhostsSeeVotes != null && (bool)fiGhostsSeeVotes.GetValue(null);
+                return fiGhostsSeeVotes != null && Fast.Bool(fiGhostsSeeVotes);
             } catch { return false; }
         }
 
@@ -237,7 +237,7 @@ namespace UsefulTORStuff {
         }
 
         // results came in while the card is open: show them right away (called from the bloop postfix path)
-        internal static void RefreshIfOpen() { if (open && root != null && root.activeSelf) Render(); }
+        internal static void RefreshIfOpen() { if (open && Fast.Shown(root)) Render(); }
 
         private static void Build() {
             try {

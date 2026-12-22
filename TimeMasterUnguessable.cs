@@ -231,7 +231,7 @@ namespace UsefulTORStuff {
                     foreach (var label in ui.GetComponentsInChildren<TMPro.TextMeshPro>()) {
                         if (label == null || label.text == null || !label.text.Contains(timeMasterName)) continue;
                         var button = label.transform.parent;              // TOR: label is a child of the role button
-                        if (button != null && button.gameObject.activeSelf && button.GetComponent<PassiveButton>() != null)
+                        if (button != null && Fast.ActiveSelf(button.gameObject) && button.GetComponent<PassiveButton>() != null)
                             button.gameObject.SetActive(false);
                     }
                 } catch { }

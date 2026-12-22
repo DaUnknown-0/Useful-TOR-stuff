@@ -36,9 +36,9 @@ namespace UsefulTORStuff
 
         public void Update()
         {
-            if (_button == null || !_button.activeInHierarchy || ModManagerUI.IsUIOpen)
+            if (_button == null || !Fast.ActiveInHierarchy(_button) || ModManagerUI.IsUIOpen)
             {
-                if (_badgeRoot != null && _badgeRoot.activeSelf) _badgeRoot.SetActive(false);
+                if (Fast.Shown(_badgeRoot)) _badgeRoot.SetActive(false);
                 return;
             }
             if (Time.realtimeSinceStartup >= _nextCount)
@@ -53,10 +53,10 @@ namespace UsefulTORStuff
                 catch { }
                 if (n != _badgeCount) { _badgeCount = n; if (_badgeText != null) VanillaUI.SetText(_badgeText, n.ToString()); }
             }
-            if (_badgeCount <= 0) { if (_badgeRoot != null && _badgeRoot.activeSelf) _badgeRoot.SetActive(false); return; }
+            if (_badgeCount <= 0) { if (Fast.Shown(_badgeRoot)) _badgeRoot.SetActive(false); return; }
             if (_badgeRoot == null) BuildBadge();
             if (_badgeRoot == null) return;
-            if (!_badgeRoot.activeSelf) _badgeRoot.SetActive(true);
+            if (!Fast.ActiveSelf(_badgeRoot)) _badgeRoot.SetActive(true);
             try
             {
                 var cam = Camera.main;

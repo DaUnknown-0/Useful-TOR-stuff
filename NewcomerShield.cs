@@ -237,7 +237,7 @@ namespace UsefulTORStuff {
         }
 
         // ---- helpers ----
-        private static bool AmHost() => AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
+        private static bool AmHost() => Fast.AmHost;
 
         // The identifier: PlayerIdentity.KeyOf, the PUID first, then the friend code, then "name:<name>" (User
         // 2026-10-18: the PUID is more reliable). Kept under this name because every per-player store calls it.
@@ -396,7 +396,7 @@ namespace UsefulTORStuff {
                     SaveState();
                 }
 
-                bool inRound = ShipStatus.Instance != null && client.IsGameStarted;
+                bool inRound = Fast.ShipUp && client.IsGameStarted;
                 if (!inRound) {
                     roundSeen = false;
                     introOverSeen = false;
@@ -436,9 +436,9 @@ namespace UsefulTORStuff {
                 // one, or a disconnect that takes the whole thing down. Waiting for both instances
                 // to be gone covers all of those without a patch per path, and it keeps this file's
                 // original principle: the clear lives in the tick, outside any shared patch chain.
-                bool meetingRunning = MeetingHud.Instance != null || ExileController.Instance != null;
+                bool meetingRunning = Fast.MeetingUp || Fast.ExileUp;
                 bool dropNow = SurvivesMeeting ? (firstMeetingSeen && !meetingRunning)
-                                               : (MeetingHud.Instance != null);
+                                               : (Fast.MeetingUp);
                 if (dropNow && shielded.Count > 0) {
                     if (client.AmHost) SendClear();
                     else shielded.Clear();
@@ -470,7 +470,7 @@ namespace UsefulTORStuff {
         private static bool phantomLogged;
         private static void PhantomWatchdog() {
             try {
-                if (AmongUsClient.Instance != null && AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.NotJoined) {
+                if (Fast.ClientUp && AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.NotJoined) {
                     phantomLogged = false;
                     return;   // joined or in a lobby: a GameStartManager is legitimate
                 }
@@ -626,7 +626,7 @@ namespace UsefulTORStuff {
                     if (NotifyKiller != null && NotifyKiller.getBool()
                         && killer != null && PlayerControl.LocalPlayer != null
                         && killer.PlayerId == PlayerControl.LocalPlayer.PlayerId) {
-                        var hud = HudManager.Instance;
+                        var hud = Fast.Hud;
                         if (hud != null && hud.Chat != null)
                             hud.Chat.AddChat(PlayerControl.LocalPlayer,
                                 UTSLocalization.Tr("uts.newcomershield.kill_blocked"));
@@ -683,7 +683,7 @@ namespace UsefulTORStuff {
                 var list = untargetablePlayers != null
                     ? new List<PlayerControl>(untargetablePlayers) : new List<PlayerControl>();
                 foreach (byte id in shielded) {
-                    var p = Helpers.playerById(id);
+                    var p = Fast.ById(id);
                     if (p != null && !list.Contains(p)) list.Add(p);
                 }
                 untargetablePlayers = list;

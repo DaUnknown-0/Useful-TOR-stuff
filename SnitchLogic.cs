@@ -609,7 +609,7 @@ public static class SnitchLogic
 
     private static TMPro.TextMeshPro CreateSnitchText()
     {
-        var hud = DestroyableSingleton<HudManager>.Instance;
+        var hud = Fast.Hud;
         if (hud == null || hud.KillButton == null || hud.KillButton.cooldownTimerText == null) return null;
 
         var text = UnityEngine.Object.Instantiate(hud.KillButton.cooldownTimerText, hud.transform);
@@ -630,7 +630,7 @@ public static class SnitchLogic
 
     private static void AddChatMessage(PlayerControl speaker, string message)
     {
-        var hud = DestroyableSingleton<HudManager>.Instance;
+        var hud = Fast.Hud;
         if (hud?.Chat == null || speaker == null || string.IsNullOrEmpty(message)) return;
         hud.Chat.AddChat(speaker, message);
     }
@@ -795,7 +795,7 @@ public static class SnitchLogic
         if (numberOfTasks != 0) return;
 
         string output = UTSLocalization.Tr("uts.snitchlogic.reveal_header");
-        var hud = DestroyableSingleton<HudManager>.Instance;
+        var hud = Fast.Hud;
         if (hud == null) return;
 
         hud.StartCoroutine(Effects.Lerp(0.4f, new Action<float>(x =>
@@ -956,7 +956,7 @@ public static class SnitchLogic
                 var shipStatus = GetCachedShipStatus();
                 if (shipStatus == null) return;
 
-                if (MeetingHud.Instance == null)
+                if (!Fast.MeetingUp)
                 {
                     // Read once for the whole pass instead of once per player (compiled getter, but
                     // still no reason to re-read an unchanging value AllPlayerControls.Count times).
@@ -964,7 +964,7 @@ public static class SnitchLogic
                     // Points of players who died or no longer match go now, not only at the meeting
                     // (audit 04.10.: they stood on the map as ghosts; TOR has the same flaw).
                     var keep = new HashSet<byte>();
-                    foreach (PlayerControl player in PlayerControl.AllPlayerControls)
+                    foreach (var player in Fast.Players)
                         if (player != null && player.Data != null && !player.Data.IsDead && IsSnitchTargetMatch(player, targets))
                             keep.Add(player.PlayerId);
                     foreach (var entry in points.ToList())
@@ -973,7 +973,7 @@ public static class SnitchLogic
                         if (entry.Value != null) UnityEngine.Object.Destroy(entry.Value.gameObject);
                         points.Remove(entry.Key);
                     }
-                    foreach (PlayerControl player in PlayerControl.AllPlayerControls)
+                    foreach (var player in Fast.Players)
                     {
                         if (player == null || player.Data == null || player.Data.IsDead) continue;
                         if (!keep.Contains(player.PlayerId)) continue;

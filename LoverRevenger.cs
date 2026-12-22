@@ -429,7 +429,7 @@ namespace UsefulTORStuff {
                     if (sourcePlayer == lp && lp.Data.IsDead && partner != null && PartnerOf(partner) == lp
                         && !deadChatHintShown) {
                         deadChatHintShown = true;
-                        var hud = HudManager.Instance;
+                        var hud = Fast.Hud;
                         if (hud != null && hud.Notifier != null)
                             hud.Notifier.AddDisconnectMessage(UTSLocalization.Tr("uts.loverrevenger.dead_chat_hint"));
                     }
@@ -440,7 +440,7 @@ namespace UsefulTORStuff {
 
         private static void PostChat(PlayerControl source, string text) {
             try {
-                var hud = HudManager.Instance;
+                var hud = Fast.Hud;
                 if (hud != null && hud.Chat != null && source != null)
                     hud.Chat.AddChat(source, text);
             } catch { }
@@ -639,7 +639,7 @@ namespace UsefulTORStuff {
                     // this exact moment - the HudManager.Start creation can be long gone by here, which is
                     // what left non-killers with no button. Killers use their own kill button (no second).
                     if (!revengerOwnKill) {
-                        EnsureRevengerButton(HudManager.Instance);
+                        EnsureRevengerButton(Fast.Hud);
                         UsefulTORStuffPlugin.Logger?.LogInfo(
                             $"[LoverRevenger] EnsureRevengerButton done, button={(revengerButton != null)} "
                             + $"actionButton={(revengerButton?.actionButton != null)}");
@@ -1081,7 +1081,7 @@ namespace UsefulTORStuff {
         // ====================================================================
         private static bool LocalIsRevenger() =>
             active && revenger != null && revenger == PlayerControl.LocalPlayer
-            && PlayerControl.LocalPlayer != null && !PlayerControl.LocalPlayer.Data.IsDead;
+            && Fast.MeUp && !PlayerControl.LocalPlayer.Data.IsDead;
 
         // Killing-role Revengers keep their own single kill button (their normal kill on the Lover's
         // killer triggers the win), so ONLY non-killer Revengers get the dedicated Revenger button +
@@ -1094,7 +1094,7 @@ namespace UsefulTORStuff {
             public static void Postfix() {
                 try {
                     if (!LocalUsesRevengerButton()) { currentTarget = null; return; }
-                    if (MeetingHud.Instance != null || ExileController.Instance != null) return;
+                    if (Fast.MeetingUp || Fast.ExileUp) return;
                     currentTarget = PlayerControlFixedUpdatePatch.setTarget();
                     PlayerControlFixedUpdatePatch.setPlayerOutline(currentTarget, Lovers.color);
                 } catch { }
@@ -1169,12 +1169,12 @@ namespace UsefulTORStuff {
                 try {
                     if (revengerButton == null || revengerButton.actionButton == null) return;
                     if (!LocalUsesRevengerButton()) { slotLogged = false; return; }
-                    if (MeetingHud.Instance != null || ExileController.Instance != null) return;
+                    if (Fast.MeetingUp || Fast.ExileUp) return;
 
                     occupiedSlots.Clear();
                     foreach (var b in CustomButton.buttons) {
                         if (b == null || b == revengerButton || b.mirror) continue;
-                        if (b.actionButtonGameObject == null || !b.actionButtonGameObject.activeSelf) continue;
+                        if (b.actionButtonGameObject == null || !Fast.ActiveSelf(b.actionButtonGameObject)) continue;
                         occupiedSlots.Add(b.PositionOffset);
                     }
                     if (!SlotTaken(revengerButton.PositionOffset) && slotLogged) return;
@@ -1287,7 +1287,7 @@ namespace UsefulTORStuff {
                     if (!active || revenger == null || p == null || p != revenger) return;
                     // At the game's end the summary keeps what he was underneath (audit 04.10.: only
                     // "Revenger" was listed); the Lover entry itself is what Revenger replaces.
-                    bool ended = AmongUsClient.Instance != null
+                    bool ended = Fast.ClientUp
                                  && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Ended;
                     var list = new List<RoleInfo> { RevengerInfo() };
                     if (ended && __result != null)

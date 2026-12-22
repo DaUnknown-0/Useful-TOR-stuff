@@ -26,11 +26,11 @@ namespace UsefulTORStuff {
         private static float recentBombRange, recentBombUntil = -1f;
         private static PlayerControl recentBomber;
         private static float nextLog;
-        internal static bool Playing => AmongUsClient.Instance != null
+        internal static bool Playing => Fast.ClientUp
             && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started;
         internal static bool Alive(PlayerControl player) => UnknownsNet.SenderAlive(player);
         internal static bool Host(PlayerControl player) => UTSRpc.IsHost(player);
-        internal static PlayerControl Player(byte id) => Helpers.playerById(id);
+        internal static PlayerControl Player(byte id) => Fast.ById(id);
         private static bool Exists(byte id) => Player(id)?.Data != null;
         private static bool Living(byte id) => Alive(Player(id));
         private static bool Owner(PlayerControl sender, PlayerControl owner) => owner != null
@@ -132,7 +132,8 @@ namespace UsefulTORStuff {
                 callId = 0;
                 if (Time.unscaledTime >= nextLog) {
                     nextLog = Time.unscaledTime + 2f;
-                    UsefulTORStuffPlugin.Logger?.LogWarning($"[Audit A] RPC {incoming} von Spieler {__instance?.PlayerId} verworfen.");
+                    string what = names.TryGetValue(incoming, out string rpcName) ? " (" + rpcName + DropDetail(rpcName, reader) + ")" : "";
+                    UsefulTORStuffPlugin.Logger?.LogWarning($"[Audit A] RPC {incoming}{what} von Spieler {__instance?.PlayerId} verworfen.");
                 }
                 return false;
             }
@@ -142,6 +143,12 @@ namespace UsefulTORStuff {
                 UsefulTORStuffPlugin.Logger?.LogWarning($"[Audit A] RPC-Verarbeitung begrenzt: {__exception.GetType().Name}");
                 return null;
             }
+        }
+
+        // Nur für die Logzeile: bei ShareGhostInfo die Art, sonst nichts. Liest mit eigenem Cursor.
+        private static string DropDetail(string name, MessageReader reader) {
+            if (name != "ShareGhostInfo") return "";
+            try { var d = new AuditFixA_Payload(reader); d.Byte(); return " " + (RPCProcedure.GhostInfoTypes)d.Byte(); } catch { return ""; }
         }
 
         private static bool ValidateTor(string name, PlayerControl sender, AuditFixA_Payload d) {
@@ -284,7 +291,10 @@ namespace UsefulTORStuff {
                     && Ninja.ninja?.PlayerId == a && (b == 0 || b == 255);
                 case "ThiefStealsRole": a = d.Byte(); return Living(a) && Owner(sender, Thief.thief) && Near(sender, Player(a))
                     && !Thief.isFailedThiefKill(Player(a), Thief.thief, RoleInfo.getRoleInfoForPlayer(Player(a), false).FirstOrDefault());
-                case "SetTrap": return Owner(sender, Trapper.trapper) && Trapper.charges > 0 && Position(d, sender);
+                // Keine Ladungsprüfung: TOR lädt die Fallen nur auf dem Client des Trappers nach (trapperUpdate), bei
+                // allen anderen steht Trapper.charges nach den ersten Fallen auf 0. Die Prüfung verwarf deshalb jede
+                // spätere Falle, und deren Auslösung (TriggerTrap) gleich mit (Log 18.12.: RPC 162/163 von vielen).
+                case "SetTrap": return Owner(sender, Trapper.trapper) && Position(d, sender);
                 case "TriggerTrap":
                     a = d.Byte(); b = d.Byte();
                     // TOR schreibt die Fallen-ID als int, liest aber nur byte. Den regulären 4-Byte-Sender erhalten.
@@ -361,10 +371,14 @@ namespace UsefulTORStuff {
         }
 
         private static bool Guess(PlayerControl sender, byte killer, byte dying, byte target, byte role) {
-            if (MeetingHud.Instance == null || killer != sender.PlayerId || !Alive(sender) || !Living(dying) || !Living(target)
+            if (!Fast.MeetingUp || killer != sender.PlayerId || !Alive(sender) || !Living(dying) || !Living(target)
                 || killer == target || !HandleGuesser.isGuesser(killer) || HandleGuesser.remainingShots(killer) <= 0
                 || !HandleGuesser.hasMultipleShotsPerMeeting && meetingShots.Contains(killer)) return false;
-            if (MeetingHud.Instance.state != MeetingHud.VoteStates.Voted && MeetingHud.Instance.state != MeetingHud.VoteStates.NotVoted) return false;
+            // Discussion zählt mit: jeder Client wechselt nach eigener Uhr zu NotVoted, ein Schuss direkt nach dem Ende
+            // der Diskussion beim Absender (oft der Host, sein Meeting beginnt zuerst) kam sonst hier noch in Discussion
+            // an und wurde verworfen; der Getroffene war dann nur beim Absender tot.
+            var phase = MeetingHud.Instance.state;
+            if (phase != MeetingHud.VoteStates.Voted && phase != MeetingHud.VoteStates.NotVoted && phase != MeetingHud.VoteStates.Discussion) return false;
             if (!HandleGuesser.killsThroughShield && Player(target) == Medic.shielded) return false;
             return AuditFixA_CompanionRoles.Guess(killer, target, role, out byte expected, out bool correction)
                 && (dying == expected || correction && (dying == killer || dying == target));
@@ -491,11 +505,11 @@ namespace UsefulTORStuff {
         }
         private static bool Mixup(PlayerControl sender, AuditFixA_Payload d) {
             int count = d.Byte(); var targets = new HashSet<byte>(); var sources = new HashSet<byte>();
-            bool valid = Playing && MeetingHud.Instance == null && Alive(sender) && Owner(sender, Trickster.trickster)
+            bool valid = Playing && !Fast.MeetingUp && Alive(sender) && Owner(sender, Trickster.trickster)
                 && TricksterAvatarSabotage.Option != null && UTSGate.Bool(TricksterAvatarSabotage.Option)
                 && UsefulVersionHandshake.EveryoneHasMod() && !TricksterAvatarSabotage.IsMixupActive
                 && Camouflager.camouflageTimer <= 0 && Trickster.lightsOutTimer <= 0
-                && count >= 2 && count <= PlayerControl.AllPlayerControls.Count;
+                && count >= 2 && count <= Fast.PlayerCount;
             for (int i = 0; i < count; i++) {
                 byte target = d.Byte(), source = d.Byte();
                 valid &= target != source && Living(target) && Living(source) && targets.Add(target) && sources.Add(source);

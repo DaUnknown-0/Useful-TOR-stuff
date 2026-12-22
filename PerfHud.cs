@@ -221,9 +221,9 @@ namespace UsefulTORStuff {
         private static string Scene() {
             try {
                 int players = 0;
-                try { players = PlayerControl.AllPlayerControls.Count; } catch { }
+                try { players = Fast.PlayerCount; } catch { }
 
-                if (AmongUsClient.Instance != null
+                if (Fast.ClientUp
                     && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started)
                     return "round " + players + "p";
 

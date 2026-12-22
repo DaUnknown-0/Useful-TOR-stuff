@@ -166,7 +166,7 @@ namespace UsefulTORStuff {
                 foreach (var (id, bar, img) in ui.Bars) {
                     float v = MarkerValue(id, si, k);
                     bool show = persp == 255 ? v > 0f : id == persp;
-                    if (bar.gameObject.activeSelf != show) bar.gameObject.SetActive(show);
+                    if (Fast.ActiveSelf(bar.gameObject) != show) bar.gameObject.SetActive(show);
                     if (!show) continue;
                     float w = persp == 255 ? MarkerBarW : MarkerBarWide;
                     bar.anchoredPosition = new Vector2(x, 0f);

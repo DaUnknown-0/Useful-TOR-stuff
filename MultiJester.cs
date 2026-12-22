@@ -330,7 +330,7 @@ namespace UsefulTORStuff {
 
         private static bool DraftRunning() {
             try {
-                return draftIsRunningField != null && (bool)draftIsRunningField.GetValue(null);
+                return draftIsRunningField != null && Fast.Bool(draftIsRunningField);
             } catch { return false; }
         }
 

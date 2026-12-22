@@ -286,7 +286,7 @@ namespace UsefulTORStuff {
         public static void Tick() {
             try {
                 var client = AmongUsClient.Instance;
-                bool inRound = client != null && ShipStatus.Instance != null && client.IsGameStarted;
+                bool inRound = client != null && Fast.ShipUp && client.IsGameStarted;
                 if (!inRound) {
                     // Only mark the round as left. The clock itself must survive: the game state flips to
                     // Ended BEFORE OnGameEnd runs, and clearing roundStart here made FinishRound bail out
@@ -312,7 +312,7 @@ namespace UsefulTORStuff {
                     return;
                 }
 
-                bool meetingRunning = MeetingHud.Instance != null || ExileController.Instance != null;
+                bool meetingRunning = Fast.MeetingUp || Fast.ExileUp;
                 if (meetingRunning && meetingOpen == null) {
                     meetingOpen = DateTime.UtcNow;
                 } else if (!meetingRunning && meetingOpen != null) {
@@ -340,7 +340,7 @@ namespace UsefulTORStuff {
         // whoever was voted out is dead by then.
         private static void CountMeetingSurvivors() {
             foreach (var kv in participants) {
-                var p = Helpers.playerById(kv.Key);
+                var p = Fast.ById(kv.Key);
                 if (p != null && p.Data != null && !p.Data.IsDead && !p.Data.Disconnected) kv.Value.MeetingsSurvived++;
             }
         }

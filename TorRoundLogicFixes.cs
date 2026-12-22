@@ -100,15 +100,17 @@ namespace UsefulTORStuff {
             public static bool Prefix(PlayerControl player, ref bool __result) {
                 try {
                     bool roleCouldUse = false;
-                    if (Engineer.engineer != null && Engineer.engineer == player) roleCouldUse = true;
-                    else if (Jackal.canUseVents && Jackal.jackal != null && Jackal.jackal == player) roleCouldUse = true;
-                    else if (Sidekick.canUseVents && Sidekick.sidekick != null && Sidekick.sidekick == player) roleCouldUse = true;
-                    else if (Spy.canEnterVents && Spy.spy != null && Spy.spy == player) roleCouldUse = true;
-                    else if (Vulture.canUseVents && Vulture.vulture != null && Vulture.vulture == player) roleCouldUse = true;
-                    else if (Thief.canUseVents && Thief.thief != null && Thief.thief == player) roleCouldUse = true;
-                    else if (player != null && player.Data?.Role != null && player.Data.Role.CanVent) {
-                        if (Janitor.janitor != null && Janitor.janitor == player) roleCouldUse = false;
-                        else if (Mafioso.mafioso != null && Mafioso.mafioso == player && Godfather.godfather != null && !Godfather.godfather.Data.IsDead) roleCouldUse = false;
+                    // a missing or destroyed player holds no role: every comparison below was false for it
+                    if (Fast.Dead(player)) { __result = false; return false; }
+                    if (Fast.Same(Engineer.engineer, player)) roleCouldUse = true;
+                    else if (Jackal.canUseVents && Fast.Same(Jackal.jackal, player)) roleCouldUse = true;
+                    else if (Sidekick.canUseVents && Fast.Same(Sidekick.sidekick, player)) roleCouldUse = true;
+                    else if (Spy.canEnterVents && Fast.Same(Spy.spy, player)) roleCouldUse = true;
+                    else if (Vulture.canUseVents && Fast.Same(Vulture.vulture, player)) roleCouldUse = true;
+                    else if (Thief.canUseVents && Fast.Same(Thief.thief, player)) roleCouldUse = true;
+                    else if (Fast.Data(player)?.Role is { } vanilla && Fast.Alive(vanilla) && vanilla.CanVent) {
+                        if (Fast.Same(Janitor.janitor, player)) roleCouldUse = false;
+                        else if (Fast.Same(Mafioso.mafioso, player) && Fast.Alive(Godfather.godfather) && !Godfather.godfather.Data.IsDead) roleCouldUse = false;
                         else roleCouldUse = true;
                     }
                     __result = roleCouldUse;

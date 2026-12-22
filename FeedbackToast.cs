@@ -38,7 +38,7 @@ internal static class FeedbackToast
 
     internal static void Tick()
     {
-        if (root == null || !root.activeSelf) return;
+        if (root == null || !Fast.ActiveSelf(root)) return;
         float age = Time.realtimeSinceStartup - shownAt;
         if (age > duration + 0.6f) { root.SetActive(false); return; }
         group.alpha = age > duration ? 1f - (age - duration) / 0.6f : 1f;

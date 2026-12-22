@@ -84,7 +84,7 @@ namespace UsefulTORStuff {
             foreach (var (e, tick) in ticks) {
                 if (tick == null) continue;
                 bool on = Pass(e);
-                if (tick.activeSelf != on) tick.SetActive(on);
+                if (Fast.ActiveSelf(tick) != on) tick.SetActive(on);
             }
             if (jumpTo != null && !shownEvs.Contains(jumpTo)) jumpTo = null;
             listDirty = true;
@@ -263,7 +263,7 @@ namespace UsefulTORStuff {
                     continue;
                 }
                 bool on = idx < shownEvs.Count;
-                if (row.activeSelf != on) row.SetActive(on);
+                if (Fast.ActiveSelf(row) != on) row.SetActive(on);
                 if (!on) continue;
                 var e = shownEvs[idx];
                 bool meet = e.Kind == EvMeeting;
@@ -320,7 +320,7 @@ namespace UsefulTORStuff {
         private static bool cardPinned;     // paused while the card was up: it stays until play
 
         private static bool CardHolding() => cardUntil > 0f;
-        private static bool CardShown() => card != null && card.activeSelf;
+        private static bool CardShown() => Fast.Shown(card);
 
         private static void BuildMeetingCard(GameObject panel) {
             card = SessionStatsUI.Box(panel, new Vector2(MapX + (MapW - CardW) / 2f, MapY - 70), new Vector2(CardW, CardH), new Color(0.06f, 0.07f, 0.1f, 0.96f));
@@ -352,7 +352,7 @@ namespace UsefulTORStuff {
 
         private static void HideCard() {
             cardUntil = -1f; cardPinned = false;
-            if (card != null && card.activeSelf) card.SetActive(false);
+            if (Fast.Shown(card)) card.SetActive(false);
         }
 
         /// <summary>The play button while the card is up: pause pins it, play goes on.</summary>
@@ -390,7 +390,7 @@ namespace UsefulTORStuff {
 
         private static void SetMark((RectTransform Rt, Image Img) m, bool on, Vector2 at) {
             if (m.Rt == null) return;
-            if (m.Rt.gameObject.activeSelf != on) m.Rt.gameObject.SetActive(on);
+            if (Fast.ActiveSelf(m.Rt.gameObject) != on) m.Rt.gameObject.SetActive(on);
             if (on) m.Rt.anchoredPosition = at;
         }
 
@@ -420,7 +420,7 @@ namespace UsefulTORStuff {
         }
 
         private static void Halo((RectTransform Rt, Image Img) h, byte id) {
-            bool on = id != 255 && dots.TryGetValue(id, out var d) && d.Dot.gameObject.activeSelf;
+            bool on = id != 255 && dots.TryGetValue(id, out var d) && Fast.ActiveSelf(d.Dot.gameObject);
             SetMark(h, on, on ? dots[id].Dot.anchoredPosition : Vector2.zero);
             if (on) h.Rt.localScale = dots[id].Dot.localScale;
         }

@@ -100,7 +100,7 @@ namespace UsefulTORStuff {
         // ---- send ----
 
         public static void Share() {
-            if (AmongUsClient.Instance == null || PlayerControl.LocalPlayer == null) return;
+            if (!Fast.ClientUp || !Fast.MeUp) return;
             if (UsefulTORStuffPlugin.ModSyncEnabled != null && !UsefulTORStuffPlugin.ModSyncEnabled.Value) return;
 
             List<UTSModCatalog.LocalEntry> local;
@@ -215,9 +215,9 @@ namespace UsefulTORStuff {
 
         private static void ReshareIfCounterpartMissing() {
             try {
-                if (resharesLeft <= 0 || UnityEngine.Time.realtimeSinceStartup < nextReshareAt) return;
+                if (resharesLeft <= 0 || Time.realtimeSinceStartup < nextReshareAt) return;
                 var ac = AmongUsClient.Instance;
-                if (ac == null || PlayerControl.LocalPlayer == null) return;
+                if (ac == null || !Fast.MeUp) return;
                 bool missing = false;
                 if (ac.AmHost) {
                     for (int i = 0; i < ac.allClients.Count; i++) {
@@ -230,7 +230,7 @@ namespace UsefulTORStuff {
                 }
                 if (!missing) { resharesLeft = 0; return; }
                 resharesLeft--;
-                nextReshareAt = UnityEngine.Time.realtimeSinceStartup + ReshareIntervalSeconds;
+                nextReshareAt = Time.realtimeSinceStartup + ReshareIntervalSeconds;
                 Share();
             } catch (Exception ex) {
                 resharesLeft = 0;
@@ -271,13 +271,13 @@ namespace UsefulTORStuff {
         static class GameStartManagerUpdatePatch {
             [HarmonyPriority(Priority.Low)]
             public static void Postfix() {
-                if (PlayerControl.LocalPlayer == null) return;
+                if (!Fast.MeUp) return;
                 bool enabled = UsefulTORStuffPlugin.ModSyncEnabled?.Value != false;
                 if (enabled && !syncWasEnabled) { sentThisLobby = false; ArmReshares(); UTSModCheck.Invalidate(); }
                 syncWasEnabled = enabled;
                 if (!enabled) return;
                 if (!sentThisLobby) { sentThisLobby = true; Share(); return; }
-                float now = UnityEngine.Time.realtimeSinceStartup;
+                float now = Time.realtimeSinceStartup;
                 if (replyPending && now >= nextReplyAt) {
                     replyPending = false;
                     nextReplyAt = now + 1f;          // several arrivals at once cost one answer

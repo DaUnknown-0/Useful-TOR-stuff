@@ -283,10 +283,13 @@ namespace UsefulTORStuff {
                     // Reproduce the original faithfully, minus the name it cannot resolve. Doing
                     // nothing instead would leave the start state stuck for everyone.
                     if (!CustomOptionHolder.anyPlayerCanStopStart.getBool()) return false;
-                    if (SoundManager.instance != null && GameStartManager.Instance != null)
-                        SoundManager.instance.StopSound(GameStartManager.Instance.gameStartSound);
+                    // Never GameStartManager.Instance: a late RPC lands after the lobby screen is gone, and the
+                    // getter would build a blank one into the round (LobbyLeakGuard.cs).
+                    var lobby = LobbyScreen.InstanceOrNull();
+                    if (SoundManager.instance != null && lobby != null)
+                        SoundManager.instance.StopSound(lobby.gameStartSound);
                     if (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost) {
-                        GameStartManager.Instance?.ResetStartState();
+                        lobby?.ResetStartState();
                         PlayerControl.LocalPlayer?.RpcSendChat("A player stopped the game start!");
                     }
                     UsefulTORStuffPlugin.Logger?.LogWarning(

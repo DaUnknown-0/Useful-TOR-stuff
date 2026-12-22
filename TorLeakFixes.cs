@@ -673,12 +673,14 @@ namespace UsefulTORStuff {
             [HarmonyPriority(Priority.Last)] // after RegionMenuOpenPatch.Postfix, which may just have created it
             public static void Postfix(RegionMenu __instance) {
                 try {
-                    if (__instance == null) return;
+                    if (Fast.Dead(__instance)) return;
                     // RegionMenu.Open shares its native body with ten other methods (GameModeMenu.Open,
                     // MapPickerMenu.Open, LanguageSetter.Open, AccountsMenu.Open, ...; Il2Cpp deduplication,
                     // checked in MethodAddressToToken.db 2026-10-21), so this postfix also runs for those menus.
                     // Without this check it moved TOR's server warning under whatever menu had just opened.
-                    if (__instance.TryCast<RegionMenu>() == null) return;
+                    // (one of those menus opens every frame, so the class is compared without a cast object)
+                    if (!IL2CPP.il2cpp_class_is_assignable_from(Il2CppClassPointerStore<RegionMenu>.NativeClassPtr,
+                            IL2CPP.il2cpp_object_get_class(__instance.Pointer))) return;
                     if (!resolved) {
                         resolved = true;
                         var t = typeof(CustomOption).Assembly.GetType("TheOtherRoles.Patches.RegionMenuOpenPatch");

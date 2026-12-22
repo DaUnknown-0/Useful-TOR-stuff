@@ -57,7 +57,7 @@ namespace UsefulTORStuff {
 
         /// Players that differ from the host (empty = all fine); checkedPlayers = guests looked at.
         public static List<ModCheckPlayer> Current(out int checkedPlayers) {
-            float now = UnityEngine.Time.realtimeSinceStartup;
+            float now = Time.realtimeSinceStartup;
             if (cacheAt < 0f || now - cacheAt >= CacheSeconds) {
                 try { cache = Evaluate(out cacheChecked); }
                 catch (Exception ex) {

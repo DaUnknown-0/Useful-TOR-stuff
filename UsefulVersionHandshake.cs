@@ -30,7 +30,7 @@ namespace UsefulTORStuff {
         // each lobby frame (see GameStartManagerUpdatePatch), so it fires once per started game.
         private static void PostSnitchFixChatOnce() {
             if (snitchFixChatShown) return;
-            var hud = HudManager.Instance;
+            var hud = Fast.Hud;
             if (hud == null || hud.Chat == null || PlayerControl.LocalPlayer == null) return;
             snitchFixChatShown = true;
 
@@ -44,7 +44,7 @@ namespace UsefulTORStuff {
         // looks like the mod is broken rather than deliberately standing down.
         private static void PostGateChatOnce() {
             if (gateChatShown) return;
-            var hud = HudManager.Instance;
+            var hud = Fast.Hud;
             if (hud == null || hud.Chat == null || PlayerControl.LocalPlayer == null) return;
             gateChatShown = true;
 
@@ -165,7 +165,7 @@ namespace UsefulTORStuff {
         }
 
         public static void ShareVersion() {
-            if (AmongUsClient.Instance == null || PlayerControl.LocalPlayer == null) return;
+            if (!Fast.ClientUp || !Fast.MeUp) return;
             var v = UsefulTORStuffPlugin.Version;
             int clientId = AmongUsClient.Instance.ClientId;
             byte[] guidBytes = Assembly.GetExecutingAssembly().ManifestModule.ModuleVersionId.ToByteArray();
@@ -287,7 +287,7 @@ namespace UsefulTORStuff {
                 if (resharesLeft <= 0) return;
                 if (Time.realtimeSinceStartup < nextReshareAt) return;
                 var client = AmongUsClient.Instance;
-                if (client == null || PlayerControl.LocalPlayer == null) return;
+                if (client == null || !Fast.MeUp) return;
 
                 bool missing = false;
                 foreach (InnerNet.ClientData c in client.allClients.ToArray()) {
@@ -446,7 +446,7 @@ namespace UsefulTORStuff {
         private static readonly List<Dictionary<int, string>> tintStatsScratch = new List<Dictionary<int, string>>();
         private static void TintMismatchedLobbyNames() {
             try {
-                if (AmongUsClient.Instance == null) return;
+                if (!Fast.ClientUp) return;
                 var clients = AmongUsClient.Instance.allClients;
                 if (clients == null) return;
 
@@ -615,7 +615,7 @@ namespace UsefulTORStuff {
         static class GameStartManagerUpdatePatch {
             [HarmonyPriority(Priority.Low)]
             public static void Postfix(GameStartManager __instance) {
-                if (PlayerControl.LocalPlayer != null && !versionSent) {
+                if (Fast.MeUp && !versionSent) {
                     versionSent = true;
                     ShareVersion();
                 }
@@ -623,7 +623,7 @@ namespace UsefulTORStuff {
                 // Catch up on anyone whose version never reached us (see ReshareIfSomeoneIsMissing).
                 ReshareIfSomeoneIsMissing();
 
-                if (AmongUsClient.Instance == null) return;
+                if (!Fast.ClientUp) return;
 
                 // Settings gate: does the HOST have this mod? Only then do its option values reach
                 // everyone through TOR's normal option sync, which is the precondition for any

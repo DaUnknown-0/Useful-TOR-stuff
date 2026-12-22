@@ -51,9 +51,9 @@ internal static class FeedbackSelfTest
 
     internal static void Tick()
     {
-        if (!On || running || ShipStatus.Instance == null || HudManager.Instance == null) return;
+        if (!On || running || ShipStatus.Instance == null || Fast.Hud == null) return;
         running = true;
-        HudManager.Instance.StartCoroutine(Run());
+        Fast.Hud.StartCoroutine(Run());
     }
 
     private static IEnumerator Run()

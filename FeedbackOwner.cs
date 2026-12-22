@@ -38,7 +38,7 @@ internal static class FeedbackOwner
     internal static PlayerControl Find()
     {
         try {
-            foreach (var p in PlayerControl.AllPlayerControls)
+            foreach (var p in Fast.Players)
                 if (p != null && p != PlayerControl.LocalPlayer && IsOwner(p)) return p;
         } catch { }
         return null;

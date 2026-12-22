@@ -177,7 +177,7 @@ namespace UsefulTORStuff {
                     if (string.IsNullOrEmpty(LobbyCountdownTextCapturePatch.capturedCountdownText)) return;
 
                     text.text = LobbyCountdownTextCapturePatch.capturedCountdownText;
-                    if (__instance.GameStartTextParent != null && !__instance.GameStartTextParent.activeSelf)
+                    if (__instance.GameStartTextParent != null && !Fast.ActiveSelf(__instance.GameStartTextParent))
                         __instance.GameStartTextParent.SetActive(true);
                 } catch (Exception e) {
                     ThrottledLog("M18", $"countdown text restore failed: {e.GetType().Name}: {e.Message}");
@@ -434,8 +434,8 @@ namespace UsefulTORStuff {
 
             public static void Postfix(PlayerControl __instance) {
                 try {
-                    if (__instance == null || !__instance.AmOwner) return;
-                    if (!HideNSeek.isHideNSeekGM || !HideNSeek.isWaitingTimer) return;
+                    if (!HideNSeek.isHideNSeekGM || !HideNSeek.isWaitingTimer) return;   // every other mode ends here
+                    if (!Fast.AmOwner(__instance)) return;
 
                     // still in this round's intro (the stamp is from an earlier round): not armed yet
                     DateTime introEnd = HideNSeekIntroEndStamp.introEnd;
@@ -529,11 +529,11 @@ namespace UsefulTORStuff {
 
             public static void Postfix(PlayerControl __instance) {
                 try {
-                    if (__instance == null || !__instance.AmOwner) return;
                     if (!ResolveFields()) return;
 
-                    if (!(bool)fiIsPropHuntGM.GetValue(null)) return;
-                    if ((bool)fiTimerRunning.GetValue(null)) return;
+                    if (!Fast.Bool(fiIsPropHuntGM)) return;   // every other mode ends here
+                    if (!Fast.AmOwner(__instance)) return;
+                    if (Fast.Bool(fiTimerRunning)) return;
                     var startTime = (DateTime)fiStartTime.GetValue(null);
                     // 03.10.: TOR counts blackOutTimer down to <= 0 after initialBlackoutTime, i.e.
                     // always before the deadline below, so "blackOutTimer > 0" at that point could

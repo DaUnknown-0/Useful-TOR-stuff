@@ -73,7 +73,7 @@ namespace UsefulTORStuff {
         private bool ShouldShow() {
             try {
                 if (!LobbyScreen.Exists) return false;                       // lobby only
-                if (AmongUsClient.Instance == null || !AmongUsClient.Instance.AmHost) return false;
+                if (!Fast.AmHost) return false;
                 return NewcomerShield.Enabled != null && NewcomerShield.Enabled.getBool();
             } catch { return false; }
         }

@@ -74,7 +74,7 @@ namespace UsefulTORStuff {
             var hud = MeetingHud.Instance;
             if (hud == null || hud.playerStates == null) return null;
             foreach (var a in hud.playerStates) {
-                if (a == null || !a.gameObject.activeInHierarchy || a.Background == null) continue;
+                if (a == null || !Fast.ActiveInHierarchy(a.gameObject) || a.Background == null) continue;
                 var b = a.Background.bounds;
                 if (world.x >= b.min.x && world.x <= b.max.x && world.y >= b.min.y && world.y <= b.max.y) return a;
             }
@@ -89,7 +89,7 @@ namespace UsefulTORStuff {
             try {
                 if (Input.GetMouseButtonDown(1) && Camera.main != null) {
                     bool chatOpen = false;
-                    try { chatOpen = HudManager.Instance != null && HudManager.Instance.Chat != null && HudManager.Instance.Chat.IsOpenOrOpening; } catch { }
+                    try { chatOpen = Fast.Hud != null && Fast.Hud.Chat != null && Fast.Hud.Chat.IsOpenOrOpening; } catch { }
                     if (!chatOpen) {
                         Vector3 w = Camera.main.ScreenToWorldPoint(Input.mousePosition);
                         var a = PlateAt(w);
@@ -112,8 +112,8 @@ namespace UsefulTORStuff {
                 if (chip == null && n == 0) continue;
                 if (chip == null) chip = MakeChip(a);
                 if (chip == null) continue;
-                chip.gameObject.SetActive(n != 0);
-                if (n != 0) { chip.text = Labels[n]; chip.color = Colors[n]; }
+                Fast.SetActive(chip.gameObject, n != 0);
+                if (n != 0) { Fast.SetText(chip, Labels[n]); Fast.SetColor(chip, Colors[n]); }
             }
             UpdateHint(hud, on);
         }
@@ -146,8 +146,10 @@ namespace UsefulTORStuff {
         // line only: while the FreshDeaths line sits there, the reminder is appended to it instead.
         private const string HintText = "Right-click a player: <color=#FFD940>?</color> / <color=#FF4D45>SUS</color> / <color=#59EB73>SAFE</color> (only you see it)";
 
+        private const string HintTail = "   |   " + HintText;
+
         private static bool HintWanted => Enabled != null && Enabled.Value && notes.Count == 0;
-        internal static string HintSuffix() => HintWanted ? "   |   " + HintText : "";
+        internal static string HintSuffix() => HintWanted ? HintTail : "";
 
         private static void UpdateHint(MeetingHud hud, bool on) {
             try {
@@ -167,7 +169,7 @@ namespace UsefulTORStuff {
                     var rt = hint.GetComponent<RectTransform>();
                     if (rt != null) rt.sizeDelta = new Vector2(8f, 0.4f);
                 }
-                hint.gameObject.SetActive(show);
+                Fast.SetActive(hint.gameObject, show);
             } catch { }
         }
 
@@ -199,7 +201,7 @@ namespace UsefulTORStuff {
         }
 
         private static string ChipText(byte id) {
-            return chips.TryGetValue(id, out var c) && c != null && c.gameObject.activeInHierarchy ? c.text : "";
+            return chips.TryGetValue(id, out var c) && c != null && Fast.ActiveInHierarchy(c.gameObject) ? c.text : "";
         }
 
         // the hint as a player sees it: its own line, or the tail of the FreshDeaths line
@@ -213,7 +215,7 @@ namespace UsefulTORStuff {
             try { PlayerControl.LocalPlayer.CmdReportDeadBody(null); Log($"diag: {what} called"); }
             catch (Exception e) { Log($"diag: FAIL {what} {e.Message}"); }
             float t0 = Time.time;
-            while (MeetingHud.Instance == null && Time.time - t0 < 15f) yield return null;
+            while (!Fast.MeetingUp && Time.time - t0 < 15f) yield return null;
             yield return new WaitForSeconds(12f);   // intro over
         }
 
@@ -228,14 +230,14 @@ namespace UsefulTORStuff {
             }
             try {
                 var popover = UnityEngine.Object.FindObjectOfType<FreeplayPopover>(true);
-                for (var t = popover.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                for (var t = popover.transform; t != null; t = t.parent) if (!Fast.ActiveSelf(t.gameObject)) t.gameObject.SetActive(true);
                 popover.Show();
                 popover.PlayMap(MapNames.Skeld);
                 Log("diag: freeplay started");
             } catch (Exception e) { Log($"diag: FAIL freeplay {e.Message}"); Log("diag: all done"); yield break; }
 
             t0 = Time.time;
-            while (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null || HudManager.Instance == null) {
+            while (!Fast.ShipUp || !Fast.MeUp || Fast.Hud == null) {
                 if (Time.time - t0 > 60f) { Log("diag: FAIL no ship"); Log("diag: all done"); yield break; }
                 yield return null;
             }
@@ -276,11 +278,11 @@ namespace UsefulTORStuff {
             // close the meeting and call a second one: notes must still be there
             try { hud.RpcClose(); Log("diag: meeting 1 closed"); } catch (Exception e) { Log($"diag: close {e.Message}"); }
             t0 = Time.time;
-            while (MeetingHud.Instance != null && Time.time - t0 < 20f) yield return null;
+            while (Fast.MeetingUp && Time.time - t0 < 20f) yield return null;
             yield return new WaitForSeconds(4f);
             yield return new WaitForSeconds(2f);
             yield return Meeting("meeting 2");
-            if (MeetingHud.Instance == null) { Log("diag: FAIL no second meeting"); Log("diag: all done"); yield break; }
+            if (!Fast.MeetingUp) { Log("diag: FAIL no second meeting"); Log("diag: all done"); yield break; }
             yield return new WaitForSeconds(0.5f);
             sa = ChipText(a); sb = ChipText(b); sc = ChipText(c);
             Log(sa == "?" && sb == "SUS" && sc == "SAFE" ? "diag: OK notes kept into the next meeting" : $"diag: FAIL after meeting 2 '{sa}' '{sb}' '{sc}'");

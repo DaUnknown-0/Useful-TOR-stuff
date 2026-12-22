@@ -89,10 +89,10 @@ namespace UsefulTORStuff {
         private static void Record() {
             // Lobby and menus have no roles to record, and recording there would only capture the
             // "no role yet" state of everyone.
-            if (PlayerControl.LocalPlayer == null) return;
-            if (AmongUsClient.Instance == null || !AmongUsClient.Instance.IsGameStarted) return;
+            if (!Fast.MeUp) return;
+            if (!Fast.GameStarted) return;
 
-            foreach (var player in PlayerControl.AllPlayerControls) {
+            foreach (var player in Fast.Players) {
                 if (player == null || player.Data == null || player.Data.Disconnected) continue;
                 try {
                     var (completed, total) = TasksHandler.taskInfo(player.Data);

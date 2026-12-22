@@ -76,10 +76,10 @@ namespace UsefulTORStuff {
         }
 
         private static void Record() {
-            if (PlayerControl.LocalPlayer == null) return;
-            if (AmongUsClient.Instance == null || !AmongUsClient.Instance.IsGameStarted) return;
+            if (!Fast.MeUp) return;
+            if (!Fast.GameStarted) return;
             if (IntroScreen.Exists) return;   // roles are only final once the intro (and the draft) is over
-            foreach (var p in PlayerControl.AllPlayerControls) {
+            foreach (var p in Fast.Players) {
                 if (p == null || p.Data == null || p.Data.Disconnected) continue;
                 try {
                     var roles = RoleInfo.getRoleInfoForPlayer(p, false).Where(r => r != null && !r.isModifier).ToList();

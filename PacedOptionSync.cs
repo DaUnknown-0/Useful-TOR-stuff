@@ -104,8 +104,8 @@ namespace UsefulTORStuff {
 
         private static bool CanSend() {
             try {
-                return AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost
-                       && PlayerControl.LocalPlayer != null && PlayerControl.AllPlayerControls.Count > 1;
+                return Fast.AmHost
+                       && Fast.MeUp && Fast.PlayerCount > 1;
             } catch { return false; }
         }
 
@@ -155,7 +155,8 @@ namespace UsefulTORStuff {
         [HarmonyPatch(typeof(HudManager), nameof(HudManager.Update))]
         static class TickPatch {
             public static void Postfix() {
-                if (!installed && queue == null && deferredStart == null) return;
+                // nothing waits: every path that puts something in line checks the lobby itself (EnsureLobby)
+                if (!pending && queue == null && deferredStart is null) return;
                 try {
                     EnsureLobby();
                     if (!CanSend()) { ResetQueue(); return; }

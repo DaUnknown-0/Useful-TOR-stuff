@@ -83,7 +83,7 @@ namespace UsefulTORStuff {
         public static void RememberCurrentLobby(bool forRestart = false) {
             if (forRestart) keepForRestart = true;
             try {
-                if (SavedCode == null || AmongUsClient.Instance == null) return;
+                if (SavedCode == null || !Fast.ClientUp) return;
                 int gameId = AmongUsClient.Instance.GameId;
                 if (gameId == 0) return;
 

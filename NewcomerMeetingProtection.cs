@@ -95,7 +95,7 @@ namespace UsefulTORStuff {
 
         private static void NotifyLocal(string key) {
             try {
-                var hud = HudManager.Instance;
+                var hud = Fast.Hud;
                 if (hud == null || hud.Chat == null || PlayerControl.LocalPlayer == null) return;
                 hud.Chat.AddChat(PlayerControl.LocalPlayer, UTSLocalization.Tr(key));
             } catch { }

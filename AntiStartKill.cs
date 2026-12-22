@@ -187,7 +187,7 @@ namespace UsefulTORStuff {
         public static void RegisterRpc() => UTSRpc.Register(RpcId, HandleModuleRpc);
 
         // ---- helpers ----
-        private static bool AmHost() => AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
+        private static bool AmHost() => Fast.AmHost;
 
         private static bool IsAlive(PlayerControl p) =>
             p != null && p.Data != null && !p.Data.IsDead && !p.Data.Disconnected;
@@ -209,7 +209,7 @@ namespace UsefulTORStuff {
                         UsefulTORStuffPlugin.Logger?.LogWarning(
                             "[AntiStartKill] PropHunt.isPropHuntGM not found - prop hunt gate inactive.");
                 }
-                return fiPropHunt != null && (bool)fiPropHunt.GetValue(null);
+                return fiPropHunt != null && Fast.Bool(fiPropHunt);
             } catch { return false; }
         }
 
@@ -345,14 +345,14 @@ namespace UsefulTORStuff {
 
                 var client = AmongUsClient.Instance;
                 if (client == null) return;
-                if (ShipStatus.Instance == null || !client.IsGameStarted) return;
+                if (!Fast.ShipUp || !client.IsGameStarted) return;
 
                 if (!roundSeen) { roundSeen = true; roundSeenAt = Time.realtimeSinceStartup; }
 
                 // A meeting ends every remaining shield - by design, and permanently for the round.
                 // The MeetingHud.Start postfix below says the same; the tick repeats it from outside
                 // any shared patch chain, so the shield can never outlive the meeting.
-                if (MeetingHud.Instance != null) {
+                if (Fast.MeetingUp) {
                     meetingSeen = true;
                     if (protectedIds.Count > 0) {
                         if (client.AmHost) SendClear();
@@ -474,7 +474,7 @@ namespace UsefulTORStuff {
                     SendClear();
                 } else if (mode == 2) {
                     bool now = false;
-                    try { now = ShipStatus.Instance != null && Helpers.sabotageActive(); } catch { }
+                    try { now = Fast.ShipUp && Helpers.sabotageActive(); } catch { }
                     if (sabWasActive && !now) {
                         sabFixCount++;
                         UsefulTORStuffPlugin.Logger?.LogInfo(
@@ -500,7 +500,7 @@ namespace UsefulTORStuff {
             try {
                 List<(byte id, string cause)> left = null;
                 foreach (byte id in protectedIds) {
-                    var p = Helpers.playerById(id);
+                    var p = Fast.ById(id);
                     // Dead, gone, or never snapshotted: the flag has no job left to do.
                     if (!IsAlive(p) || !spawns.TryGetValue(id, out SpawnInfo spawn)) {
                         (left ??= new()).Add((id, "dead/gone"));
@@ -600,13 +600,13 @@ namespace UsefulTORStuff {
                         ? new List<PlayerControl>(untargetablePlayers) : new List<PlayerControl>();
                     if (protectedIds.Contains(local.PlayerId)) {
                         // The local player has not left the spawn area: nobody is targetable.
-                        foreach (var p in PlayerControl.AllPlayerControls) {
+                        foreach (var p in Fast.Players) {
                             if (p == null || p.PlayerId == local.PlayerId) continue;
                             if (!list.Contains(p)) list.Add(p);
                         }
                     } else {
                         foreach (byte id in protectedIds) {
-                            var p = Helpers.playerById(id);
+                            var p = Fast.ById(id);
                             if (p != null && !list.Contains(p)) list.Add(p);
                         }
                     }

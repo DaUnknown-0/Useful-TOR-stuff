@@ -162,7 +162,7 @@ internal static class FeedbackSkinVote
     {
         float now = Time.realtimeSinceStartup;
         if (runningId != null && (now >= endsAt || !FeedbackNet.InLobby())) Finish();
-        if (root == null || !root.activeSelf) return;
+        if (root == null || !Fast.ActiveSelf(root)) return;
         // the round started, or the author never sent a result (left the lobby): close on our own
         if ((!FeedbackNet.InLobby() && !TestOutsideLobby) || now > shownEndsAt + 8f) { Hide(); return; }
         Refresh();

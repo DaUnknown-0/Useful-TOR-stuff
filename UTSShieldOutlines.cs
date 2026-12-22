@@ -90,7 +90,7 @@ namespace UsefulTORStuff {
                             + "shield stays TOR-painted (solid blue, no cycle).");
                 }
                 if (fiShieldFirstKill == null || fiFirstKillPlayer == null) return null;
-                if (!(bool)fiShieldFirstKill.GetValue(null)) return null;
+                if (!Fast.Bool(fiShieldFirstKill)) return null;
                 return fiFirstKillPlayer.GetValue(null) as PlayerControl;
             } catch { return null; }
         }
@@ -109,22 +109,22 @@ namespace UsefulTORStuff {
                 // Cheap early-out: nothing shielded anywhere and nothing of ours left on screen.
                 PlayerControl firstKill = FirstKillShielded();
                 bool anyShield = NewcomerShield.Active || AntiStartKill.Active || EarlyDeathShield.Active
-                    || Medic.shielded != null || firstKill != null
-                    || Armored.armored != null;
+                    || Fast.Alive(Medic.shielded) || Fast.Alive(firstKill)
+                    || Fast.Alive(Armored.armored);
                 if (!anyShield && painted.Count == 0) return;
 
                 // The Trickster's avatar mixup swaps every look too: an outline would follow the REAL
                 // player under a borrowed body (audit 04.10.).
                 bool mixup = TricksterAvatarSabotage.IsMixupActive;
-                bool hidden = Camouflager.camouflageTimer > 0f || Helpers.MushroomSabotageActive() || mixup;
+                bool hidden = Camouflager.camouflageTimer > 0f || TorPerfFixes.MushroomActive() || mixup;
 
                 if (outlineId < 0) {
                     outlineId = Shader.PropertyToID("_Outline");
                     outlineColorId = Shader.PropertyToID("_OutlineColor");
                 }
 
-                foreach (var p in PlayerControl.AllPlayerControls) {
-                    if (p == null) continue;
+                foreach (var p in Fast.Players) {
+                    if (Fast.Dead(p)) continue;
                     byte id = p.PlayerId;
 
                     if (hidden) {
@@ -153,14 +153,14 @@ namespace UsefulTORStuff {
 
                     if (colors.Count == 0) {
                         // Ours to clear, and only ours - TOR repaints its own next physics tick.
-                        if (painted.Remove(id)) material.SetFloat(outlineId, 0f);
+                        if (painted.Remove(id)) Fast.SetFloat(material, outlineId, 0f);
                         continue;
                     }
 
                     int idx = colors.Count == 1 ? 0
                         : (int)(Time.time / CyclePeriod) % colors.Count;
-                    material.SetFloat(outlineId, 1f);
-                    material.SetColor(outlineColorId, colors[idx]);
+                    Fast.SetFloat(material, outlineId, 1f);
+                    Fast.SetColor(material, outlineColorId, colors[idx]);
                     painted.Add(id);
                 }
             } catch { }
@@ -170,11 +170,12 @@ namespace UsefulTORStuff {
         // order (cyan, blue, yellow, gold, green, pink) so the cycle sequence is stable.
         private static void CollectColors(PlayerControl target, PlayerControl local, PlayerControl firstKill) {
             colors.Clear();
-            if (target.Data == null || target.Data.IsDead || target.Data.Disconnected) return;
+            var info = Fast.Data(target);
+            if (info == null || info.IsDead || info.Disconnected) return;
 
             // The displayed identity (TOR's morph rule, see the header).
-            bool isMorphedMorphling = target == Morphling.morphling
-                && Morphling.morphTarget != null && Morphling.morphTimer > 0f;
+            bool isMorphedMorphling = Morphling.morphTimer > 0f && Fast.Same(target, Morphling.morphling)
+                && Fast.Alive(Morphling.morphTarget);
             // Both the real player AND a Morphling wearing their face show the shields - exactly
             // the mapping Medic.shieldVisible applies to the Medic shield.
             byte displayedId = isMorphedMorphling ? Morphling.morphTarget.PlayerId : target.PlayerId;
@@ -186,8 +187,8 @@ namespace UsefulTORStuff {
 
             // Armored stays on the REAL player (TOR paints it that way too - it is a ghost hint,
             // not something the Morphling's disguise should relocate).
-            if (local.Data != null && local.Data.IsDead
-                && Armored.armored != null && Armored.armored == target && !Armored.isBrokenArmor)
+            if (Fast.IsGhost(local)
+                && Fast.Same(Armored.armored, target) && !Armored.isBrokenArmor)
                 colors.Add(Color.yellow);
 
             if (NewcomerShield.IsShielded(displayedId)) colors.Add(NewcomerShield.ShieldColor);

@@ -68,7 +68,7 @@ namespace UsefulTORStuff {
         [HideFromIl2Cpp]
         private bool ShouldShow() {
             try {
-                if (!LobbyScreen.Exists || AmongUsClient.Instance == null) return false;
+                if (!LobbyScreen.Exists || !Fast.ClientUp) return false;
                 if (AmongUsClient.Instance.AmHost) return EarlyDeathShield.Enabled != null && EarlyDeathShield.Enabled.getBool();
                 // everyone else: only while the host's UTS actually runs the shield
                 return UTSGate.Bool(EarlyDeathShield.Enabled);
@@ -77,7 +77,7 @@ namespace UsefulTORStuff {
 
         [HideFromIl2Cpp]
         private string ButtonLabel() =>
-            AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost
+            Fast.AmHost
                 ? UTSLocalization.Tr("uts.earlydeath.lobby_button", EarlyDeathShield.Evaluate().ShieldCount)
                 : UTSLocalization.Tr("uts.earlydeath.stats_button");
 
@@ -306,7 +306,7 @@ namespace UsefulTORStuff {
         [HideFromIl2Cpp]
         private void DiagTick() {
             if (DiagViewer == null || !DiagViewer.Value) return;
-            if (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null) { diagAt = -1f; return; }
+            if (!Fast.ShipUp || !Fast.MeUp) { diagAt = -1f; return; }
             if (diagAt < 0f) { diagAt = Time.realtimeSinceStartup + 10f; return; }
             if (diagAt == 0f || Time.realtimeSinceStartup < diagAt) return;
             diagAt = 0f;

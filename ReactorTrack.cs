@@ -66,7 +66,7 @@ namespace UsefulTORStuff {
         internal static bool Uses(string key) => key != null && (key == next?.Key || key == current?.Key);
 
         private static bool InRound() {
-            try { return ShipStatus.Instance != null; } catch { return false; }
+            try { return Fast.ShipUp; } catch { return false; }
         }
 
         /// Called every frame by DraftMusicDriver: during a round, draw and decode the next meltdown's loop.

@@ -262,10 +262,10 @@ namespace UsefulTORStuff {
         static class ChargeTickPatch {
             public static void Postfix() {
                 try {
-                    if (!everyoneHasMod || Option == null || !UTSGate.Bool(Option)) return;
-                    var lp = PlayerControl.LocalPlayer;
-                    if (Medic.medic == null || lp == null || Medic.medic != lp
-                        || lp.Data == null || lp.Data.IsDead) return;
+                    if (!everyoneHasMod || Fast.Dead(Medic.medic)) return;
+                    var lp = Fast.Me;
+                    if (!Fast.Same(Medic.medic, lp) || Option == null || !UTSGate.Bool(Option)
+                        || Fast.Data(lp) == null || Fast.IsGhost(lp)) return;
 
                     int max = OptionShieldCharges == null ? 0 : UTSGate.Sel(OptionShieldCharges);
                     bool unlimited = max == 0;

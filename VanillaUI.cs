@@ -402,9 +402,16 @@ namespace UsefulTORStuff {
             Label(parent, text, size, color, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), topLeft, box, align, style);
 
         /// <summary>Sets the text and picks the font: the game's where it has every glyph, TMP's default otherwise.</summary>
+        private static readonly Dictionary<IntPtr, float> textChecked = new();
         public static void SetText(TMPro.TextMeshProUGUI t, string text) {
-            if (t == null) return;
+            if (Fast.Dead(t)) return;
             text = text ?? "";
+            // Same label, same text: the panels call this every frame. The font question (the game's font can turn up
+            // later) is asked again once a second then.
+            float now = Time.realtimeSinceStartup;
+            if (textChecked.TryGetValue(t.Pointer, out float at) && now - at < 1f && Fast.SaysText(t, text)) return;
+            if (textChecked.Count > 1024) textChecked.Clear();
+            textChecked[t.Pointer] = now;
             // labels marked by Heading() keep the handwriting face while it has the glyphs
             var game = t.gameObject.name == "H" ? HeadingFont() : null;
             if (game == null || !GlyphsOk(game, text)) game = Font();

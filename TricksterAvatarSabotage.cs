@@ -256,8 +256,8 @@ namespace UsefulTORStuff {
         // pass, not per player per tick.
         private static void ReapplyLooks() {
             foreach (var kv in mixupMap) {
-                var target = Helpers.playerById(kv.Key);
-                var src = Helpers.playerById(kv.Value);
+                var target = Fast.ById(kv.Key);
+                var src = Fast.ById(kv.Value);
                 if (target == null || src == null || src.Data == null) continue;
                 var o = src.Data.DefaultOutfit;
                 target.setLook(src.Data.PlayerName, o.ColorId, o.HatId, o.VisorId, o.SkinId, o.PetId);
@@ -340,7 +340,7 @@ namespace UsefulTORStuff {
                     // Timer/expiry + throttled re-apply handled once per tick (on the local player's
                     // pass), not once per player per tick.
                     if (__instance == PlayerControl.LocalPlayer) {
-                        if (MeetingHud.Instance != null) { EndMixup(); return; }
+                        if (Fast.MeetingUp) { EndMixup(); return; }
                         mixupTimer -= Time.fixedDeltaTime;
                         if (mixupTimer <= 0f) { EndMixup(); return; }
                         if (Time.time >= nextReapply) {

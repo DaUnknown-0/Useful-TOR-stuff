@@ -76,7 +76,7 @@ namespace UsefulTORStuff {
         /// not exist yet, and Begin() threw a NullReferenceException there on every join (2026-10-07).
         /// </summary>
         public static bool CanSend =>
-            AmongUsClient.Instance != null && PlayerControl.LocalPlayer != null;
+            Fast.ClientUp && Fast.MeUp;
 
         public static MessageWriter Begin(byte moduleId) {
             MessageWriter w = AmongUsClient.Instance.StartRpcImmediately(

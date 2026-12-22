@@ -93,10 +93,10 @@ namespace UsefulTORStuff {
             bool open = false;
             for (int i = l.Count - 1; i >= 0; i--) {
                 var go = l[i];
-                if (go == null) { l.RemoveAt(i); continue; }
+                if (!Fast.Alive(go)) { l.RemoveAt(i); continue; }
                 if (except != null && go.Pointer == except.Pointer) continue;
                 try {
-                    if (!go.activeInHierarchy) continue;
+                    if (!Fast.ActiveInHierarchy(go)) continue;
                     var cv = go.GetComponent<Canvas>();
                     if (cv != null && !cv.enabled) continue;
                     open = true;
@@ -144,7 +144,7 @@ namespace UsefulTORStuff {
                 } else if (froze) {
                     // only what this guard froze; a meeting or exile that started meanwhile handles moveable itself
                     froze = false;
-                    if (MeetingHud.Instance == null && ExileController.Instance == null) lp.moveable = true;
+                    if (!Fast.MeetingUp && !Fast.ExileUp) lp.moveable = true;
                 }
             } catch { }
         }

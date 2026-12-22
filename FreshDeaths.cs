@@ -63,7 +63,7 @@ namespace UsefulTORStuff {
         private static HashSet<byte> AliveNow() {
             var set = new HashSet<byte>();
             try {
-                foreach (var p in PlayerControl.AllPlayerControls)
+                foreach (var p in Fast.Players)
                     if (p != null && p.Data != null && !p.Data.IsDead && !p.Data.Disconnected) set.Add(p.PlayerId);
             } catch { }
             return set;
@@ -104,7 +104,7 @@ namespace UsefulTORStuff {
                 tags.Clear(); line = null; hudSeen = IntPtr.Zero;
                 // meeting and exile screen over: write down who is still alive
                 bool exile = false;
-                try { exile = ExileController.Instance != null; } catch { }
+                try { exile = Fast.ExileUp; } catch { }
                 if (inMeetingPhase && !exile) {
                     inMeetingPhase = false;
                     aliveAfterLast = AliveNow();
@@ -128,9 +128,10 @@ namespace UsefulTORStuff {
                 if (tag == null && !isNew && !isBody) continue;
                 if (tag == null) tag = MakeTag(a);
                 if (tag == null) continue;
-                tag.gameObject.SetActive(isNew || isBody);
-                if (isBody) { tag.text = "BODY"; tag.color = BodyColor; }
-                else if (isNew) { tag.text = "NEW"; tag.color = NewColor; }
+                Fast.SetActive(tag.gameObject, isNew || isBody);
+                // written on change only: every assignment to .text makes TextMeshPro build its mesh again
+                if (isBody) { Fast.SetText(tag, "BODY"); Fast.SetColor(tag, BodyColor); }
+                else if (isNew) { Fast.SetText(tag, "NEW"); Fast.SetColor(tag, NewColor); }
             }
             DrawLine(hud, on);
         }
@@ -167,6 +168,8 @@ namespace UsefulTORStuff {
 
         internal static bool LineShown => Enabled != null && Enabled.Value;
 
+        private static (int, bool, string) lineSaid;
+        private static string lineText;
         private static void DrawLine(MeetingHud hud, bool on) {
             try {
                 if (line == null) {
@@ -184,8 +187,11 @@ namespace UsefulTORStuff {
                     if (rt != null) rt.sizeDelta = new Vector2(8f, 0.4f);
                     line.enableWordWrapping = false;   // a second line would cover the top row of plates
                 }
-                line.gameObject.SetActive(on);
-                if (on) line.text = LineText() + MeetingNotes.HintSuffix();
+                Fast.SetActive(line.gameObject, on);
+                if (!on) return;
+                var said = (fresh.Count, firstMeeting, MeetingNotes.HintSuffix());
+                if (lineText == null || said != lineSaid) { lineSaid = said; lineText = LineText() + said.Item3; }
+                Fast.SetText(line, lineText);
             } catch { }
         }
 
@@ -205,7 +211,7 @@ namespace UsefulTORStuff {
             }
         }
 
-        private static string TagText(byte id) => tags.TryGetValue(id, out var t) && t != null && t.gameObject.activeInHierarchy ? t.text : "";
+        private static string TagText(byte id) => tags.TryGetValue(id, out var t) && t != null && Fast.ActiveInHierarchy(t.gameObject) ? t.text : "";
 
         private static IEnumerator Diag() {
             float t0 = Time.time;
@@ -218,14 +224,14 @@ namespace UsefulTORStuff {
             }
             try {
                 var popover = UnityEngine.Object.FindObjectOfType<FreeplayPopover>(true);
-                for (var t = popover.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                for (var t = popover.transform; t != null; t = t.parent) if (!Fast.ActiveSelf(t.gameObject)) t.gameObject.SetActive(true);
                 popover.Show();
                 popover.PlayMap(MapNames.Skeld);
                 Log("diag: freeplay started");
             } catch (Exception e) { Log($"diag: FAIL freeplay {e.Message}"); Log("diag: all done"); yield break; }
 
             t0 = Time.time;
-            while (ShipStatus.Instance == null || PlayerControl.LocalPlayer == null || HudManager.Instance == null) {
+            while (!Fast.ShipUp || !Fast.MeUp || Fast.Hud == null) {
                 if (Time.time - t0 > 60f) { Log("diag: FAIL no ship"); Log("diag: all done"); yield break; }
                 yield return null;
             }
@@ -242,21 +248,21 @@ namespace UsefulTORStuff {
             yield return new WaitForSeconds(0.5f);
             try { lp.CmdReportDeadBody(d[1].Data); Log("diag: body of dummy 2 reported"); } catch (Exception e) { Log($"diag: FAIL report {e.Message}"); }
             t0 = Time.time;
-            while (MeetingHud.Instance == null && Time.time - t0 < 15f) yield return null;
+            while (!Fast.MeetingUp && Time.time - t0 < 15f) yield return null;
             yield return new WaitForSeconds(12f);
-            if (MeetingHud.Instance == null) { Log("diag: FAIL no meeting"); Log("diag: all done"); yield break; }
+            if (!Fast.MeetingUp) { Log("diag: FAIL no meeting"); Log("diag: all done"); yield break; }
             string t1 = TagText(d[0].PlayerId), t2 = TagText(d[1].PlayerId), t3 = TagText(d[2].PlayerId), tm = TagText(lp.PlayerId);
             Log(t1 == "NEW" && t2 == "BODY" && t3 == "" && tm == ""
                 ? "diag: OK meeting 1: NEW on the other dead, BODY on the reported one, nothing on the living"
                 : $"diag: FAIL meeting 1 tags '{t1}' '{t2}' '{t3}' '{tm}'");
-            string l1 = line != null && line.gameObject.activeInHierarchy ? line.text : "";
+            string l1 = line != null && Fast.ActiveInHierarchy(line.gameObject) ? line.text : "";
             Log(l1.StartsWith("First meeting") && l1.Contains(">2<") ? "diag: OK line: " + l1 : "diag: FAIL line '" + l1 + "'");
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "fresh_meeting1.png"));
             yield return new WaitForSeconds(1f);
 
             try { MeetingHud.Instance.RpcClose(); Log("diag: meeting 1 closed"); } catch (Exception e) { Log($"diag: close {e.Message}"); }
             t0 = Time.time;
-            while ((MeetingHud.Instance != null || ExileController.Instance != null) && Time.time - t0 < 25f) yield return null;
+            while ((Fast.MeetingUp || Fast.ExileUp) && Time.time - t0 < 25f) yield return null;
             yield return new WaitForSeconds(3f);
             Log(aliveAfterLast != null && !aliveAfterLast.Contains(d[0].PlayerId) && aliveAfterLast.Contains(d[2].PlayerId)
                 ? "diag: OK living written down after the meeting" : "diag: FAIL no snapshot after the meeting");
@@ -265,21 +271,21 @@ namespace UsefulTORStuff {
             yield return new WaitForSeconds(0.5f);
             try { lp.CmdReportDeadBody(null); Log("diag: emergency meeting called"); } catch (Exception e) { Log($"diag: FAIL meeting 2 {e.Message}"); }
             t0 = Time.time;
-            while (MeetingHud.Instance == null && Time.time - t0 < 15f) yield return null;
+            while (!Fast.MeetingUp && Time.time - t0 < 15f) yield return null;
             yield return new WaitForSeconds(12f);
-            if (MeetingHud.Instance == null) { Log("diag: FAIL no second meeting"); Log("diag: all done"); yield break; }
+            if (!Fast.MeetingUp) { Log("diag: FAIL no second meeting"); Log("diag: all done"); yield break; }
             t1 = TagText(d[0].PlayerId); t2 = TagText(d[1].PlayerId); t3 = TagText(d[2].PlayerId);
             Log(t1 == "" && t2 == "" && t3 == "NEW"
                 ? "diag: OK meeting 2: only the new death marked, no BODY on an emergency"
                 : $"diag: FAIL meeting 2 tags '{t1}' '{t2}' '{t3}'");
-            string l2 = line != null && line.gameObject.activeInHierarchy ? line.text : "";
+            string l2 = line != null && Fast.ActiveInHierarchy(line.gameObject) ? line.text : "";
             Log(l2.StartsWith("Since the last meeting") && l2.Contains(">1<") ? "diag: OK line: " + l2 : "diag: FAIL line '" + l2 + "'");
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "fresh_meeting2.png"));
             yield return new WaitForSeconds(1f);
 
             Enabled.Value = false;
             yield return new WaitForSeconds(0.3f);
-            Log(TagText(d[2].PlayerId) == "" && (line == null || !line.gameObject.activeInHierarchy) ? "diag: OK switch off hides everything" : "diag: FAIL visible while off");
+            Log(TagText(d[2].PlayerId) == "" && (line == null || !Fast.ActiveInHierarchy(line.gameObject)) ? "diag: OK switch off hides everything" : "diag: FAIL visible while off");
             Enabled.Value = true;
             Log("diag: all done");
         }

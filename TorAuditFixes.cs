@@ -386,7 +386,7 @@ namespace UsefulTORStuff {
                     if (AmongUsClient.Instance.NetworkMode == NetworkModes.FreePlay) {
                         if (lower.Equals("/murder")) {
                             PlayerControl.LocalPlayer.Exiled();
-                            FastDestroyableSingleton<HudManager>.Instance.KillOverlay.ShowKillAnimation(
+                            Fast.Hud.KillOverlay.ShowKillAnimation(
                                 PlayerControl.LocalPlayer.Data, PlayerControl.LocalPlayer.Data);
                             handled = true;
                         } else if (lower.StartsWith("/color ")) {
@@ -456,12 +456,12 @@ namespace UsefulTORStuff {
             public static void Postfix() {
                 try {
                     if (isRunningField == null || pickOrderField == null) return;
-                    if (AmongUsClient.Instance == null
+                    if (!Fast.ClientUp
                         || AmongUsClient.Instance.GameState != InnerNet.InnerNetClient.GameStates.Started) {
                         stuckTimer = 0f;
                         return;
                     }
-                    if (!(bool)isRunningField.GetValue(null)) { stuckTimer = 0f; return; }
+                    if (!Fast.Bool(isRunningField)) { stuckTimer = 0f; return; }
                     if (pickOrderField.GetValue(null) is not List<byte> pickOrder) return;
 
                     if (pickOrder.Count > 0) {
@@ -470,7 +470,7 @@ namespace UsefulTORStuff {
                         // Helpers.playerById(x).Data over the WHOLE list every frame, so one stale
                         // mid-list id kills that player's draft coroutine outright.
                         for (int i = pickOrder.Count - 1; i >= 0; i--) {
-                            PlayerControl p = Helpers.playerById(pickOrder[i]);
+                            PlayerControl p = Fast.ById(pickOrder[i]);
                             if (p != null && p.Data != null && !p.Data.Disconnected) continue;
                             UsefulTORStuffPlugin.Logger?.LogWarning(
                                 $"[TorAuditFixes] draft: removed disconnected player id {pickOrder[i]} from pickOrder " +
@@ -550,7 +550,17 @@ namespace UsefulTORStuff {
             // Rebuilt per frame anyway, so a plain local buffer with no round reset (single-frame
             // data, the TorPerfFixes item-2 precedent).
             private static readonly Dictionary<byte, (string name, Color color)> tagDict = new();
-            private static bool Gone(UnityEngine.Object o) => ReferenceEquals(o, null) || o.m_CachedPtr == IntPtr.Zero;
+            private static bool Gone(UnityEngine.Object o) => Fast.Dead(o);
+
+            // PlayerName is the default outfit's name, set in the lobby; each read makes a new string.
+            private static readonly (IntPtr of, float until, string name)[] names = new (IntPtr, float, string)[256];
+            private static string NameOf(NetworkedPlayerInfo data) {
+                ref var n = ref names[data.PlayerId];
+                var p = data.Pointer;
+                float now = Time.realtimeSinceStartup;
+                if (n.of != p || now >= n.until) n = (p, now + 0.25f, data.PlayerName);
+                return n.name;
+            }
 
             // Faithful rebuild of UpdatePatch.cs:18-62 with two hardening changes: the dictionary
             // write uses the indexer (a duplicated PlayerId cannot throw) and the meeting loop uses
@@ -561,17 +571,21 @@ namespace UsefulTORStuff {
                     // Runs every frame for every player: the null tests are the managed reference plus the native
                     // pointer (Unity's == boxes its bool on the il2cpp heap through Il2CppInterop), and an unchanged
                     // name is not written again (every write makes a new il2cpp string), 2026-11-13.
-                    var localPlayer = PlayerControl.LocalPlayer;
-                    if (Gone(localPlayer) || Gone(localPlayer.Data) || Gone(GameData.Instance))
+                    var localPlayer = Fast.Me;
+                    var myData = Gone(localPlayer) ? null : TorFrameDiet.Data(localPlayer);
+                    var gameData = GameData.Instance;
+                    if (Gone(myData) || Gone(gameData))
                         return false; // original would NRE on the same state
-                    bool amImpostor = !ReferenceEquals(localPlayer.Data.Role, null) && localPlayer.Data.Role.IsImpostor;
+                    var myRole = myData.Role;
+                    bool amImpostor = !Gone(myRole) && TorFrameDiet.IsImpostor(myRole);
                     bool morphActive = Morphling.morphTimer > 0f && !Gone(Morphling.morphTarget);
 
                     tagDict.Clear();
-                    foreach (var data in GameData.Instance.AllPlayers) {
+                    foreach (var data in TheOtherRoles.Utilities.EnumerationHelpers.GetFastEnumerator(gameData.AllPlayers)) {
                         if (Gone(data)) continue;
-                        var player = data.Object;
-                        string text = data.PlayerName;
+                        var player = data._object;          // what Object returns while it lives
+                        if (Gone(player)) player = data.Object;
+                        string text = NameOf(data);
                         Color color = Color.white;
                         if (!Gone(player)) {
                             string playerName = text;
@@ -579,21 +593,26 @@ namespace UsefulTORStuff {
                                 playerName = Morphling.morphTarget.Data.PlayerName;
                             var nameText = !Gone(player.cosmetics) ? player.cosmetics.nameText : null;
                             if (!Gone(nameText)) {
-                                string want = Helpers.hidePlayerName(localPlayer, player) ? "" : playerName;
-                                if (!string.Equals(nameText.text, want, StringComparison.Ordinal)) nameText.text = want;
-                                color = amImpostor && data.Role != null && data.Role.IsImpostor ? Palette.ImpostorRed : Color.white;
-                                nameText.color = new Color(color.r, color.g, color.b, Chameleon.visibility(data.PlayerId));
+                                TorFrameDiet.SetText(nameText, TorFrameDiet.HidePlayerName(localPlayer, player) ? "" : playerName);
+                                if (amImpostor) {
+                                    var role = data.Role;
+                                    if (!Gone(role) && TorFrameDiet.IsImpostor(role)) color = Palette.ImpostorRed;
+                                }
+                                TorFrameDiet.SetGraphicColor(nameText, new Color(color.r, color.g, color.b, TorFrameDiet.Visibility(data.PlayerId)));
                             }
                         }
                         tagDict[data.PlayerId] = (text, color);
                     }
 
-                    if (!Gone(MeetingHud.Instance)) {
-                        foreach (PlayerVoteArea pva in MeetingHud.Instance.playerStates) {
-                            if (Gone(pva) || Gone(pva.NameText)) continue;
+                    var meeting = Fast.Meeting.Value;
+                    if (!Gone(meeting)) {
+                        foreach (PlayerVoteArea pva in meeting.playerStates) {
+                            if (Gone(pva)) continue;
+                            var tag = pva.NameText;
+                            if (Gone(tag)) continue;
                             if (!tagDict.TryGetValue(pva.TargetPlayerId, out var entry)) continue; // the disconnected player
-                            if (!string.Equals(pva.NameText.text, entry.name, StringComparison.Ordinal)) pva.NameText.text = entry.name;
-                            pva.NameText.color = entry.color;
+                            TorFrameDiet.SetText(tag, entry.name);
+                            TorFrameDiet.SetGraphicColor(tag, entry.color);
                         }
                     }
                     return false;
@@ -714,7 +733,7 @@ namespace UsefulTORStuff {
             public static bool Prefix() {
                 try {
                     return EventUtility.isEnabled
-                        && AmongUsClient.Instance != null
+                        && Fast.ClientUp
                         && AmongUsClient.Instance.GameState == InnerNet.InnerNetClient.GameStates.Started
                         && !IntroScreen.Exists;
                 } catch (Exception e) {
@@ -754,7 +773,7 @@ namespace UsefulTORStuff {
             [HarmonyPriority(Priority.Low)]
             public static void Postfix() {
                 try {
-                    if (isPropHuntField == null || !(bool)isPropHuntField.GetValue(null)) return;
+                    if (isPropHuntField == null || !Fast.Bool(isPropHuntField)) return;
                     if (propRendererField?.GetValue(null) is not SpriteRenderer renderer || renderer == null) return;
                     if (renderer.sprite == null) return;
                     if (propHolderField?.GetValue(null) is not GameObject holder || holder == null) return;

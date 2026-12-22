@@ -62,11 +62,11 @@ namespace UsefulTORStuff {
         internal static string CurrentKey => playing?.Key ?? next?.Key;
 
         private static bool MeetingOn() {
-            try { return MeetingHud.Instance != null && ExileController.Instance == null; } catch { return false; }
+            try { return Fast.MeetingUp && !Fast.ExileUp; } catch { return false; }
         }
 
         private static bool InRound() {
-            try { return ShipStatus.Instance != null; } catch { return false; }
+            try { return Fast.ShipUp; } catch { return false; }
         }
 
         /// Called every frame by DraftMusicDriver.

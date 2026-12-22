@@ -113,7 +113,7 @@ namespace UsefulTORStuff {
         // ---- state ----
 
         private static bool DraftRunning() {
-            try { return resolved && (bool)isRunningField.GetValue(null); } catch { return false; }
+            try { return resolved && Fast.Bool(isRunningField); } catch { return false; }
         }
 
         private static List<byte> Picked() {

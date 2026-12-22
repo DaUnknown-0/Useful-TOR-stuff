@@ -138,7 +138,7 @@ namespace UsefulTORStuff {
             return changed;
         }
 
-        private static bool AmHost() => AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost;
+        private static bool AmHost() => Fast.AmHost;
 
         // ====================================================================
         // Store
@@ -610,7 +610,7 @@ namespace UsefulTORStuff {
         public static void Count(string id, byte playerId, int amount) {
             try {
                 // Audit 16.11. UTS-2-06: keine wartenden Werte außerhalb laufender Runden.
-                if (ShipStatus.Instance == null || AmongUsClient.Instance == null || !AmongUsClient.Instance.IsGameStarted) return;
+                if (!Fast.ShipUp || !Fast.GameStarted) return;
                 id = CleanId(id);
                 if (id.Length == 0 || amount == 0) return;
                 PlayerControl p = null;

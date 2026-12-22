@@ -133,7 +133,7 @@ namespace UsefulTORStuff {
             var changed = new List<(Track T, Look From, Look To)>();
             foreach (var t in tracks) {
                 while (t.R.Count < si) { t.R.Add(0f); t.Sees.Add(0UL); }
-                var p = TheOtherRoles.Helpers.playerById(t.Id);
+                var p = Fast.ById(t.Id);
                 bool alive = p != null && si < t.P.Count && !float.IsNaN(t.P[si].x);
                 float r = 0f;
                 if (alive) {
@@ -242,7 +242,7 @@ namespace UsefulTORStuff {
         }
 
         private static int BaseColor(byte id) {
-            try { var p = TheOtherRoles.Helpers.playerById(id); if (p?.Data != null) return p.Data.DefaultOutfit.ColorId; } catch { }
+            try { var p = Fast.ById(id); if (p?.Data != null) return p.Data.DefaultOutfit.ColorId; } catch { }
             return -1;
         }
 
@@ -348,7 +348,7 @@ namespace UsefulTORStuff {
             var e = new Ev { T = clock, Kind = kind, Pos = pos, Text = text, Actor = actor, Target = target };
             if (witnesses && !float.IsNaN(pos.x)) e.Seen = Witnesses(pos, actor);
             events.Add(e);
-            if (PlayerControl.LocalPlayer != null && actor == PlayerControl.LocalPlayer.PlayerId) localNotes++;
+            if (Fast.MeUp && actor == PlayerControl.LocalPlayer.PlayerId) localNotes++;
         }
 
         /// <summary>Who could see this spot at the latest sample: alive, outside vents, within his
@@ -373,7 +373,7 @@ namespace UsefulTORStuff {
 
         /// <summary>A player as a coloured name, with the role (the replay only opens after the round).</summary>
         internal static string WhoId(byte id, bool role = true) {
-            var p = TheOtherRoles.Helpers.playerById(id);
+            var p = Fast.ById(id);
             if (p != null) return GhostKillFeed.Who(p, role);
             var t = tracks.FirstOrDefault(x => x.Id == id);
             return t != null ? $"<color=#{ColorUtility.ToHtmlStringRGB(t.Col)}>{t.Name}</color>" : "?";

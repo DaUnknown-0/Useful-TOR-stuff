@@ -170,7 +170,7 @@ namespace UsefulTORStuff {
         private static int Index(CustomOption option) {
             if (option == null) return 0;
             CheckHost();
-            bool localAuthority = AmongUsClient.Instance == null || AmongUsClient.Instance.AmHost;
+            bool localAuthority = !Fast.ClientUp || AmongUsClient.Instance.AmHost;
             if (!ownOptionIds.Contains(option.id) || alwaysActiveIds.Contains(option.id)
                 || localAuthority || (SettingsActive && receivedHostOptions.Contains(option.id)))
                 return option.selection;

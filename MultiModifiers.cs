@@ -226,7 +226,7 @@ namespace UsefulTORStuff {
         static class DisplayPatch {
             public static void Postfix(List<RoleInfo> __result, PlayerControl p, bool showModifier) {
                 try {
-                    if (!showModifier || p == null || __result == null) return;
+                    if (!showModifier || (minis.Count == 0 && armoreds.Count == 0) || Fast.Dead(p) || __result == null) return;
                     if (minis.Contains(p.PlayerId) && !__result.Contains(RoleInfo.mini))
                         __result.Add(RoleInfo.mini);
                     if (armoreds.Contains(p.PlayerId) && !__result.Contains(RoleInfo.armored))
@@ -244,7 +244,8 @@ namespace UsefulTORStuff {
         static class SizePatch {
             public static void Postfix(PlayerControl p) {
                 try {
-                    if (Camouflager.camouflageTimer > 0f || Helpers.MushroomSabotageActive()) return;
+                    if (minis.Count == 0) return;   // no extra mini in this round: nobody to scale, for any player and tick
+                    if (Camouflager.camouflageTimer > 0f || TorPerfFixes.MushroomActive()) return;
                     bool scaleThis = IsExtraMini(p)
                         // a Morphling morphed INTO an extra mini shrinks too (mirrors TOR's base-mini case)
                         || (Morphling.morphling != null && p == Morphling.morphling
@@ -266,6 +267,30 @@ namespace UsefulTORStuff {
             }
         }
 
+        // TOR's playerSizeUpdate and SizePatch above in one, for TorFrameDiet: every player at the physics rate. The size is
+        // worked out first and written only where the body has another one (TOR writes scale and collider every time).
+        private static readonly Dictionary<IntPtr, (PlayerControl p, Collider2D of, CircleCollider2D circle, Transform t)> bodies = new();
+        internal static void Size(PlayerControl p) {
+            float scale = 0.7f;
+            bool mini = Fast.Alive(Mini.mini);
+            if ((mini || minis.Count > 0) && !(Camouflager.camouflageTimer > 0f) && !TorPerfFixes.MushroomActive()) {
+                bool morphed = Morphling.morphTimer > 0f && Fast.Alive(Morphling.morphling) && Fast.Same(p, Morphling.morphling);
+                bool small = mini && !(Morphling.morphTimer > 0f && Fast.Same(Mini.mini, Morphling.morphling))
+                             && (Fast.Same(p, Mini.mini) || morphed && Fast.Same(Morphling.morphTarget, Mini.mini));
+                if (!small && minis.Count > 0) small = morphed ? IsExtraMini(Morphling.morphTarget) : IsExtraMini(p);
+                if (small) scale = Mini.growingProgress() * 0.35f + 0.35f;
+            }
+            var ptr = p.Pointer;
+            var col = p.Collider;
+            if (!bodies.TryGetValue(ptr, out var b) || !Fast.Same(b.of, col) || Fast.Dead(b.t)) {
+                if (bodies.Count > 64) bodies.Clear();
+                bodies[ptr] = b = (p, col, col.CastFast<CircleCollider2D>(), p.transform);
+            }
+            Fast.SetLocalScale(b.t, new Vector3(scale, scale, 1f));
+            Fast.SetCircle(b.circle, scale == 0.7f ? Mini.defaultColliderRadius : Mini.defaultColliderRadius * 0.7f / scale,
+                           Mini.defaultColliderOffset * Vector2.down);
+        }
+
         // SurveillanceMinigamePatch is internal to TOR - resolve the night-vision flag via reflection.
         private static FieldInfo nightVisionField;
         private static bool nightVisionInit;
@@ -276,37 +301,42 @@ namespace UsefulTORStuff {
                     var t = typeof(CustomOption).Assembly.GetType("TheOtherRoles.Patches.SurveillanceMinigamePatch");
                     nightVisionField = t?.GetField("nightVisionIsActive", BindingFlags.Public | BindingFlags.Static);
                 }
-                return nightVisionField != null && (bool)nightVisionField.GetValue(null);
+                return nightVisionField != null && Fast.Bool(nightVisionField);
             } catch { return false; }
+        }
+
+        // miniUpdate runs inside the HUD copy, where name tags are drafts until the frame's last write (TorFrameDiet).
+        private static void AddSuffix(TMPro.TMP_Text label, string suffix) {
+            if (Fast.Dead(label)) return;
+            string text = TorFrameDiet.GetText(label);
+            if (!text.EndsWith(")</color>", StringComparison.Ordinal)) TorFrameDiet.SetText(label, text + suffix);
         }
 
         // Age suffix "(x)" on the name tag + meeting vote area, mirroring TOR's miniUpdate guards.
         public static void MiniUpdatePostfix() {
             try {
-                if (Camouflager.camouflageTimer > 0f || Helpers.MushroomSabotageActive()
+                if (minis.Count == 0) return;
+                if (Camouflager.camouflageTimer > 0f || TorPerfFixes.MushroomActive()
                     || NightVisionActive()) return;
 
                 float progress = Mini.growingProgress();
                 string suffix = "";
                 if (progress != 1f)
                     suffix = "<color=#FAD934FF>" + UTSLocalization.Tr("uts.multimodifiers.age_suffix", Mathf.FloorToInt(progress * 18)) + "</color>";
-                if (!Mini.isGrowingUpInMeeting && MeetingHud.Instance != null
+                if (!Mini.isGrowingUpInMeeting && Fast.MeetingUp
                     && Mini.ageOnMeetingStart != 0 && !(Mini.ageOnMeetingStart >= 18))
                     suffix = "<color=#FAD934FF>" + UTSLocalization.Tr("uts.multimodifiers.age_suffix", Mini.ageOnMeetingStart) + "</color>";
                 if (suffix == "") return;
 
                 foreach (byte id in minis) {
-                    var p = Helpers.playerById(id);
+                    var p = Fast.ById(id);
                     if (p == null || !IsExtraMini(p)) continue; // TOR already suffixed its own Mini
                     if (p == Morphling.morphling && Morphling.morphTimer > 0f) continue;
                     if (p == Ninja.ninja && Ninja.isInvisble) continue;
-                    if (p.cosmetics?.nameText != null && !p.cosmetics.nameText.text.EndsWith(")</color>"))
-                        p.cosmetics.nameText.text += suffix;
-                    if (MeetingHud.Instance != null) {
+                    AddSuffix(p.cosmetics?.nameText, suffix);
+                    if (Fast.MeetingUp) {
                         foreach (PlayerVoteArea pva in MeetingHud.Instance.playerStates)
-                            if (pva.NameText != null && pva.TargetPlayerId == id
-                                && !pva.NameText.text.EndsWith(")</color>"))
-                                pva.NameText.text += suffix;
+                            if (pva.TargetPlayerId == id) AddSuffix(pva.NameText, suffix);
                     }
                 }
             } catch { }
@@ -337,7 +367,7 @@ namespace UsefulTORStuff {
                     if (untargetablePlayers == null || Mini.mini == null || Mini.isGrownUp()) return;
                     if (!untargetablePlayers.Contains(Mini.mini)) return;
                     foreach (byte id in minis) {
-                        var p = Helpers.playerById(id);
+                        var p = Fast.ById(id);
                         if (p != null && IsExtraMini(p) && !untargetablePlayers.Contains(p))
                             untargetablePlayers.Add(p);
                     }

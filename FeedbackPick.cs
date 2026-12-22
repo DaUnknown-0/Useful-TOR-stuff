@@ -59,7 +59,7 @@ internal static class FeedbackPick
         if (Input.GetKeyDown(KeyCode.Escape)) { End(); onCancel?.Invoke(); return; }
 
         bool mapOpen = MapOpen();
-        bool lobby = ShipStatus.Instance == null;
+        bool lobby = !Fast.ShipUp;
         mapButton.SetActive(!lobby);
         VanillaUI.SetText(mapButtonText, FeedbackText.Get(mapOpen ? "pick.map_close" : "pick.map_open"));
         VanillaUI.SetText(hint, FeedbackText.Get(areaMode ? "pick.area" : "pick.point") + "  ·  " + FeedbackText.Get("pick.esc"));
@@ -159,7 +159,7 @@ internal static class FeedbackPick
     internal static void OpenMap()
     {
         try {
-            var hud = HudManager.Instance;
+            var hud = Fast.Hud;
             var lp = PlayerControl.LocalPlayer;
             if (hud == null || lp == null) return;
             // the game refuses the map while the player cannot move; the panel froze the player itself

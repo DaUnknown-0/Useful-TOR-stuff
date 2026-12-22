@@ -472,7 +472,7 @@ namespace UsefulTORStuff {
             try {
                 var popover = UnityEngine.Object.FindObjectOfType<FreeplayPopover>(true);
                 if (popover == null) { DiagLog("no FreeplayPopover"); yield break; }
-                for (var t = popover.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                for (var t = popover.transform; t != null; t = t.parent) if (!Fast.ActiveSelf(t.gameObject)) t.gameObject.SetActive(true);
                 popover.Show();
                 popover.PlayMap(MapNames.Skeld);
                 DiagLog("freeplay started");
@@ -533,7 +533,7 @@ namespace UsefulTORStuff {
             private static void Postfix(HudManager __instance) {
                 if (diagFired || DraftMusic.DiagTest == null || !DraftMusic.DiagTest.Value) return;
                 var ac = AmongUsClient.Instance;
-                if (ac == null || ac.NetworkMode != NetworkModes.FreePlay || ShipStatus.Instance == null || PlayerControl.LocalPlayer == null) return;
+                if (ac == null || ac.NetworkMode != NetworkModes.FreePlay || !Fast.ShipUp || !Fast.MeUp) return;
                 diagFired = true;
                 BepInEx.Unity.IL2CPP.Utils.MonoBehaviourExtensions.StartCoroutine(__instance, DiagRun());
             }
@@ -685,7 +685,7 @@ namespace UsefulTORStuff {
                 var lofi = DraftMusic.Get(DraftMusic.Find(MeetingMusic.CurrentKey));
                 if (lofi != null && SoundManager.instance.allSources.TryGetValue(lofi, out var s)) ms = s;
             } catch { }
-            DiagLog($"meeting: hud {MeetingHud.Instance != null}, music {(ms == null ? "NONE" : $"playing {ms.isPlaying}, volume {ms.volume:F2}, clip '{ms.clip?.name}'")}");
+            DiagLog($"meeting: hud {Fast.MeetingUp}, music {(ms == null ? "NONE" : $"playing {ms.isPlaying}, volume {ms.volume:F2}, clip '{ms.clip?.name}'")}");
             yield return DiagShot("meeting");
             MeetingMusic.Slot.LivePercent = 0.5f;
             yield return new WaitForSeconds(0.5f);
