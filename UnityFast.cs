@@ -237,17 +237,17 @@ namespace UsefulTORStuff {
         // ---- static singletons ---------------------------------------------------------------------------
         /// One `static T Instance` field of the game: the raw pointer costs a field read, the wrapper is made once per object.
         internal sealed class Slot<T> where T : UnityEngine.Object {
-            private readonly IntPtr field;
+            private readonly IntPtr slotField;
             private T wrapper;
             private IntPtr last;
 
             public Slot(string name) : this(Il2CppClassPointerStore<T>.NativeClassPtr, name) { }
-            public Slot(IntPtr owner, string name) { field = IL2CPP.GetIl2CppField(owner, name); }
+            public Slot(IntPtr owner, string name) { slotField = IL2CPP.GetIl2CppField(owner, name); }
 
             public IntPtr Raw {
                 get {
                     IntPtr p;
-                    IL2CPP.il2cpp_field_static_get_value(field, &p);
+                    IL2CPP.il2cpp_field_static_get_value(slotField, &p);
                     return p;
                 }
             }
