@@ -9,12 +9,12 @@
  *   ff.trigger.music(Title)        a draft-music song for everybody (title or a unique start of it; "()" stops it)
  *   ff.trigger.pet(all|Name)       a custom pet walks with the player for 15 s
  *   ff.trigger.rename(Name, Nick)  the player's name shows a nickname for 10 s
- *   ff.trigger.trailer(all|Name)   the current update trailer, full screen, everybody together ("()" = all); a request
- *                                  the host has to allow first (TrailerFilm.cs)
+ *   ff.trigger.trailer(all|Name)   the current update trailer, full screen, everybody together ("()" = all, TrailerFilm.cs)
  *   ff.trigger.trailer(stop)       ends it for everybody
  *
- * Only in the lobby, only from the author's account (EasterEggCoding.IsOwner, checked by every client), the chat line
- * stays visible. Purely local and cosmetic, no RPC; looks go back after the time, at the latest when a game starts.
+ * Only in the lobby, only from the author's account (EasterEggCoding.IsOwner, checked by every client), and only once
+ * the host allows it (HostConsent); "music()" and "trailer(stop)" end something and need no permission. The chat line
+ * stays visible. Purely local and cosmetic; looks go back after the time, at the latest when a game starts.
  */
 
 using System;
@@ -51,13 +51,11 @@ namespace UsefulTORStuff {
                     if (lastRun.TryGetValue(runKey, out float last) && Time.time - last < 3f) return;
                     lastRun[runKey] = Time.time;
                     switch (cmd) {
-                        case "music": Music(arg); break;
-                        case "pet": foreach (var p in Players(arg)) Pet(p); break;
-                        case "rename": Rename(arg); break;
-                        case "trailer": Trailer(arg, sourcePlayer); break;
-                        default: return;
+                        case "music": Music(chatText, arg, sourcePlayer); break;
+                        case "pet": if (Players(arg).Count > 0) HostConsent.Ask(chatText, sourcePlayer, () => Players(arg).ForEach(Pet)); break;
+                        case "rename": if (Named(arg).P != null) HostConsent.Ask(chatText, sourcePlayer, () => Rename(arg)); break;
+                        case "trailer": Trailer(chatText, arg, sourcePlayer); break;
                     }
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[LobbyCmd] ff.trigger.{cmd}({arg}).");
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogWarning($"[LobbyCmd] failed: {e.Message}");
                 }
@@ -82,27 +80,26 @@ namespace UsefulTORStuff {
         }
 
         // ---- music: the draft-music preview, played for everybody (it loops until "()" or another song) ----
-        private static void Music(string title) {
-            DraftMusic.StopPreview();
-            if (title.Length == 0) return;
+        private static void Music(string line, string title, PlayerControl author) {
+            if (title.Length == 0) { HostConsent.Cancel("ff.trigger.music"); DraftMusic.StopPreview(); return; }
             var tracks = MusicLibrary.AllVersions.Where(t => t != null && !string.IsNullOrEmpty(t.Title)).ToList();
             var hit = tracks.Where(t => t.Title.Equals(title, StringComparison.OrdinalIgnoreCase)).ToList();
             if (hit.Count == 0) hit = tracks.Where(t => t.Title.StartsWith(title, StringComparison.OrdinalIgnoreCase)).ToList();
             if (hit.Count == 0) hit = tracks.Where(t => t.Title.IndexOf(title, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             if (hit.Count == 0) { UsefulTORStuffPlugin.Logger?.LogInfo($"[LobbyCmd] no song called '{title}'."); return; }
-            DraftMusic.TogglePreview(hit[0].Key);
+            HostConsent.Ask(line, author, () => { DraftMusic.StopPreview(); DraftMusic.TogglePreview(hit[0].Key); });
         }
 
-        // ---- trailer: a request; the host allows or declines it (TrailerFilm) ----
-        private static void Trailer(string arg, PlayerControl author) {
-            if (arg.Equals("stop", StringComparison.OrdinalIgnoreCase)) { TrailerFilm.StopAll(); return; }
+        // ---- trailer ----
+        private static void Trailer(string line, string arg, PlayerControl author) {
+            if (arg.Equals("stop", StringComparison.OrdinalIgnoreCase)) { HostConsent.Cancel("ff.trigger.trailer"); TrailerFilm.StopAll(); return; }
             byte target = TrailerFilm.Everybody;
             if (arg.Length > 0 && !arg.Equals("all", StringComparison.OrdinalIgnoreCase)) {
                 var p = Find(arg);
                 if (p == null) return;
                 target = p.PlayerId;
             }
-            TrailerFilm.Request(target, author.Data.PlayerName);
+            HostConsent.Ask(line, author, () => TrailerFilm.StartShared(target), UTSLocalization.Tr("uts.trailer.question", author.Data.PlayerName));
         }
 
         // ---- pet: one of the custom pets for 15 s ----
@@ -115,13 +112,16 @@ namespace UsefulTORStuff {
         }
 
         // ---- rename: a nickname for 10 s ----
-        private static void Rename(string arg) {
+        private static (PlayerControl P, string Nick) Named(string arg) {
             int comma = arg.IndexOf(',');
-            if (comma <= 0) return;
-            var p = Find(arg.Substring(0, comma).Trim());
+            if (comma <= 0) return default;
             string nick = arg.Substring(comma + 1).Trim();
-            if (p == null || nick.Length == 0) return;
-            if (nick.Length > 24) nick = nick.Substring(0, 24);
+            return nick.Length == 0 ? default : (Find(arg.Substring(0, comma).Trim()), nick.Length > 24 ? nick.Substring(0, 24) : nick);
+        }
+
+        private static void Rename(string arg) {
+            var (p, nick) = Named(arg);
+            if (p == null) return;
             var o = p.Data.DefaultOutfit;
             try { p.setLook(nick, o.ColorId, o.HatId, o.VisorId, o.SkinId, o.PetId); } catch { }
             restore.Add((Time.time + 10f, p));

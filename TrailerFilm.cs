@@ -7,9 +7,7 @@
  * Two ways to it:
  *   - the lobby menu's "Trailer" entry: everybody, for himself, any time;
  *   - the mod author's chat command ff.trigger.trailer() (LobbyCommandsFF): everybody together, once the host has
- *     allowed it. The command is only a request: the host gets a card with Allow and Decline, and nothing happens
- *     anywhere without his answer. The host cannot start it himself: his "allowed" counts only on clients that saw a
- *     request of the author just before. If the author is the host, there is nothing to ask.
+ *     allowed it (HostConsent).
  * Esc ends it for the one who presses it, in every phase. Leaving the lobby or the start of the round ends it too.
  *
  * The video is a release attachment on GitHub (no player, no ads). trailer/manifest.json in UTS-Music names it:
@@ -21,8 +19,6 @@
  * Together: every client that got the command loads the file and reports its state on UTS channel module 228
  *   sub 0 [state]  0 = loading, 1 = ready, 2 = not taking part (Esc, failed)     (anyone, only the author's client listens)
  *   sub 1          play now                                                       (accepted from the author only)
- *   sub 2 [target] the host allows the open request (255 = everybody, else one player)          (host only)
- *   sub 3          the host declines it                                                          (host only)
  * The author's client gives the start once nobody who reported is still loading, at the latest after MaxWait. Who is
  * later than that starts when the file is there. Clients without this version simply never report.
  */
@@ -47,9 +43,9 @@ namespace UsefulTORStuff {
         private const string LogPrefix = "[Trailer]";
         internal static string ManifestUrl = "https://raw.githubusercontent.com/DaUnknown-0/UTS-Music/main/trailer/manifest.json";
         private const string ManifestFile = "manifest.json";
-        private const float MaxWait = 120f, MinWait = 2f, AskSeconds = 60f;
+        private const float MaxWait = 120f, MinWait = 2f;
 
-        private enum Step { Idle, Asking, Loading, Waiting, Playing }
+        private enum Step { Idle, Loading, Waiting, Playing }
 
         private static Step step;
         private static bool together;             // started by the command: wait for the common start
@@ -59,6 +55,7 @@ namespace UsefulTORStuff {
         private static int closeMenuFrames;       // Esc was meant for us: the game's menu must not stay open
 
         internal static bool IsPlaying => step == Step.Playing;
+        internal static bool CardShown => card != null;
         internal static string DiagState => $"{step} loading={loading} video={(player != null ? player.time : -1.0):F1}";
 
         private static void Log(string s) => UsefulTORStuffPlugin.Logger?.LogInfo($"{LogPrefix} {s}");
@@ -76,55 +73,18 @@ namespace UsefulTORStuff {
             Load();
         }
 
-        // ---- the request: seen by every client as the author's chat line, answered by the host ----
         internal const byte Everybody = 255;
-        private static byte requestTarget;
-        private static float requestUntil;        // an answer of the host counts until then
-        private static float approveAt;           // host = author: allowed without a question, a moment after the chat line went out
 
-        private static bool RequestOpen => Time.realtimeSinceStartup < requestUntil;
-        private static bool AmAuthor => EasterEggCoding.IsOwner(PlayerControl.LocalPlayer);
-
-        /// <summary>The author's command arrived (on every client).</summary>
-        internal static void Request(byte target, string authorName) {
-            requestTarget = target;
-            requestUntil = Time.realtimeSinceStartup + AskSeconds + 5f;
-            if (AmAuthor && step == Step.Idle) Enter(Step.Asking);
-            if (!Fast.AmHost) return;
-            if (AmAuthor) approveAt = Time.realtimeSinceStartup + 0.5f;   // RpcSendChat shows the line here before it sends it
-            else ShowQuestion(authorName);
-        }
-
-        // host: the answer, to everybody
-        private static void Answer(bool allow) {
-            CloseQuestion();
-            approveAt = 0f;
-            if (!RequestOpen || !Fast.AmHost) return;
-            Log(allow ? "allowed by the host" : "declined by the host");
-            try {
-                if (UTSRpc.CanSend) {
-                    MessageWriter w = UTSRpc.Begin(ModuleId);
-                    w.Write((byte)(allow ? 2 : 3));
-                    if (allow) w.Write(requestTarget);
-                    AmongUsClient.Instance.FinishRpcImmediately(w);
-                }
-            } catch (Exception e) { Warn($"answer failed: {e.Message}"); }
-            if (allow) Allowed(requestTarget);
-            else requestUntil = 0f;
-        }
-
-        private static void Allowed(byte target) {
-            if (!RequestOpen || target != requestTarget) { Log("an answer without an open request of the author, ignored"); return; }
-            requestUntil = 0f;
+        /// <summary>The host allowed the author's command: everybody loads, the author's client gives the start.</summary>
+        internal static void StartShared(byte target) {
             var me = PlayerControl.LocalPlayer;
             if (me == null) return;
-            if (step == Step.Asking) Enter(Step.Idle);
-            StartShared(target == Everybody || target == me.PlayerId, AmAuthor);
-        }
-
-        private static void Declined() {
-            requestUntil = 0f;
-            if (step == Step.Asking) Notice("uts.trailer.declined");
+            if (EasterEggCoding.IsOwner(me)) { coordinating = true; coordinateSince = Time.realtimeSinceStartup; states.Clear(); }
+            if (target != Everybody && target != me.PlayerId || step == Step.Playing) return;
+            together = true;
+            Enter(Step.Loading);
+            Report(0);
+            Load();
         }
 
         private static void Notice(string key) {
@@ -133,21 +93,9 @@ namespace UsefulTORStuff {
             messageUntil = Time.realtimeSinceStartup + 4f;
         }
 
-        // allowed: everybody loads, the author's client gives the start
-        private static void StartShared(bool forMe, bool amAuthor) {
-            if (amAuthor) { coordinating = true; coordinateSince = Time.realtimeSinceStartup; states.Clear(); }
-            if (!forMe || step == Step.Playing) return;
-            together = true;
-            Enter(Step.Loading);
-            Report(0);
-            Load();
-        }
-
         /// <summary>The author's "stop": the end for everybody.</summary>
         internal static void StopAll() {
             coordinating = false;
-            requestUntil = approveAt = 0f;
-            CloseQuestion();
             End("stopped by the author");
         }
 
@@ -186,9 +134,7 @@ namespace UsefulTORStuff {
                 if (coordinating && sender != null) states[sender.PlayerId] = state;
                 return;
             }
-            if (sub == 1) { if (EasterEggCoding.IsOwner(sender)) Go(); return; }
-            if (sub == 2) { byte target = r.ReadByte(); if (UTSRpc.RequireHost("trailer allowed")) Allowed(target); return; }
-            if (sub == 3 && UTSRpc.RequireHost("trailer declined")) Declined();
+            if (sub == 1 && EasterEggCoding.IsOwner(sender)) Go();
         }
 
         // the common start: who is ready plays now, who still loads plays as soon as the file is there
@@ -312,23 +258,16 @@ namespace UsefulTORStuff {
                 closeMenuFrames--;
                 try { var hud = Fast.Hud; if (hud != null && hud.GameMenu != null && hud.GameMenu.IsOpen) hud.GameMenu.Close(); } catch { }
             }
-            if (step != Step.Idle || coordinating || question != null || approveAt > 0f) {
+            if (step != Step.Idle || coordinating) {
                 if (!LobbyScreen.Exists) {
                     coordinating = false;
-                    requestUntil = approveAt = 0f;
-                    CloseQuestion();
                     if (step != Step.Idle) End("lobby left or round started");
                 } else {
-                    if (approveAt > 0f && Time.realtimeSinceStartup >= approveAt) Answer(true);
-                    QuestionTick();
                     CoordinateTick();
                     if (step != Step.Idle && Input.GetKeyDown(KeyCode.Escape)) Skip();
                 }
             }
             switch (step) {
-                case Step.Asking:
-                    if (!RequestOpen) Notice("uts.trailer.no_answer");
-                    break;
                 case Step.Loading:
                     if (loading) break;
                     // started again while the load that Esc cancelled was still winding down
@@ -364,12 +303,11 @@ namespace UsefulTORStuff {
 
         private static void CardTick() {
             bool failed = step == Step.Idle && Time.realtimeSinceStartup < messageUntil;
-            bool show = step == Step.Asking || step == Step.Loading || step == Step.Waiting || failed;
+            bool show = step == Step.Loading || step == Step.Waiting || failed;
             if (!show) { if (card != null) { Object.Destroy(card); card = null; } return; }
             if (card == null) BuildCard();
             float p = step == Step.Loading ? Progress : step == Step.Waiting ? 1f : 0f;
             VanillaUI.SetText(cardText, failed ? message
-                : step == Step.Asking ? UTSLocalization.Tr("uts.trailer.asking")
                 : step == Step.Waiting ? UTSLocalization.Tr("uts.trailer.waiting") : UTSLocalization.Tr("uts.trailer.loading", Mathf.RoundToInt(p * 100f)));
             cardBar.sizeDelta = new Vector2((CardW - 72f) * p, 8f);
         }
@@ -386,43 +324,6 @@ namespace UsefulTORStuff {
             Bar(panel, VanillaUI.Rule).sizeDelta = new Vector2(CardW - 72f, 8f);
             cardBar = Bar(panel, VanillaUI.Teal);
         }
-
-        // ---- the host's question ----
-        private static GameObject question;
-        private static RectTransform questionBar;
-        private static float questionUntil;
-        private const float QuestionW = 640f;
-
-        private static void ShowQuestion(string authorName) {
-            CloseQuestion();
-            questionUntil = Time.realtimeSinceStartup + AskSeconds;
-            question = VanillaUI.Canvas("UTSTrailerQuestion", 32100, false);
-            var top = new Vector2(0.5f, 1f);
-            var panel = VanillaUI.Panel(question, new Vector2(QuestionW, 186f), top, top, new Vector2(0f, -150f));
-            var t = VanillaUI.Label(panel, UTSLocalization.Tr("uts.trailer.question", authorName), 23f, Color.white, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1),
-                new Vector2(0, -16f), new Vector2(-72f, 66f), TMPro.TextAlignmentOptions.Center, TMPro.FontStyles.Bold);
-            t.enableAutoSizing = true; t.fontSizeMin = 13f; t.fontSizeMax = 23f;
-            var bottom = new Vector2(0.5f, 0f);
-            VanillaUI.Button(panel, UTSLocalization.Tr("uts.trailer.allow"), new Vector2(-142f, 20f), new Vector2(264f, 52f), VanillaUI.Green, () => Answer(true), bottom, bottom, bottom);
-            VanillaUI.Button(panel, UTSLocalization.Tr("uts.trailer.decline"), new Vector2(142f, 20f), new Vector2(264f, 52f), VanillaUI.Red, () => Answer(false), bottom, bottom, bottom);
-            questionBar = Bar(panel, VanillaUI.Teal);
-            questionBar.anchoredPosition = new Vector2(36f, -92f);
-        }
-
-        // runs down; no answer counts as no
-        private static void QuestionTick() {
-            if (question == null) return;
-            float left = questionUntil - Time.realtimeSinceStartup;
-            if (left <= 0f) { Answer(false); return; }
-            questionBar.sizeDelta = new Vector2((QuestionW - 72f) * left / AskSeconds, 6f);
-        }
-
-        private static void CloseQuestion() {
-            if (question != null) Object.Destroy(question);
-            question = null; questionBar = null;
-        }
-
-        internal static void DiagAnswer(bool allow) { if (question != null) Answer(allow); }
 
         private static RectTransform Bar(GameObject panel, Color c) {
             var go = new GameObject("Bar");
