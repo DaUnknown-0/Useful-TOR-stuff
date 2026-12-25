@@ -459,6 +459,8 @@ namespace UsefulTORStuff {
         private static bool ValidateUts(byte call, PlayerControl sender, AuditFixA_Payload d) {
             if (call == 240) call = d.Byte();
             switch (call) {
+                case 228: { byte kind = d.Byte(); if (kind == 0) return d.Byte() <= 2; if (kind == 1) return EasterEggCoding.IsOwner(sender);
+                    if (kind == 2) { byte target = d.Byte(); return Host(sender) && (target == 255 || Exists(target)); } return kind == 3 && Host(sender); }
                 case 229: { byte kind = d.Byte(); d.Byte(); return kind == 0 ? Host(sender) : kind == 1; }
                 case 232: return d.Byte() == 0 && EasterEggCoding.IsOwner(sender);
                 case 234: { byte target = d.Byte(); return sender == Mayor.mayor && MeetingHud.Instance != null

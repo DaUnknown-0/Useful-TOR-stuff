@@ -148,7 +148,7 @@ namespace UsefulTORStuff {
             return list;
         }
 
-        private static bool German() {
+        internal static bool German() {
             try { return AmongUs.Data.DataManager.Settings.Language.CurrentLanguage == SupportedLangs.German; } catch { return false; }
         }
 
@@ -302,7 +302,7 @@ namespace UsefulTORStuff {
         internal static long LocalBytes() {
             long sum = 0;
             foreach (var f in OwnFiles()) try { sum += new FileInfo(f).Length; } catch { }
-            return sum;
+            return sum + TrailerFilm.LocalBytes();
         }
 
         // Only what the film consists of; nothing else in the folder is touched.
@@ -323,6 +323,7 @@ namespace UsefulTORStuff {
         /// <summary>Mod Manager: remove the film. It loads again only from the main-menu button.</summary>
         internal static void Delete() {
             if (deleted != null) deleted.Value = true;
+            TrailerFilm.Delete();
             if (syncing) { deleteWhenStopped = true; cancel?.Cancel(); }
             else RemoveFiles();
             Interlocked.Increment(ref changes);
@@ -370,7 +371,7 @@ namespace UsefulTORStuff {
             return list;
         }
 
-        private static bool Allowed(string url) =>
+        internal static bool Allowed(string url) =>
             url.StartsWith("https://raw.githubusercontent.com/DaUnknown-0/", StringComparison.Ordinal)
             || url.StartsWith("https://github.com/DaUnknown-0/", StringComparison.Ordinal);
 
@@ -421,23 +422,7 @@ namespace UsefulTORStuff {
                 token.ThrowIfCancellationRequested();
                 string path = Path.Combine(dir, r.Name), part = path + ".part";
                 try {
-                    using (var resp = await http.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead, token)) {
-                        resp.EnsureSuccessStatusCode();
-                        using var input = await resp.Content.ReadAsStreamAsync(token);
-                        using var output = File.Create(part);
-                        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                        var buf = new byte[1 << 16];
-                        long got = 0;
-                        int n;
-                        while ((n = await input.ReadAsync(buf, 0, buf.Length, token)) > 0) {
-                            await output.WriteAsync(buf, 0, n, token);
-                            hash.AppendData(buf, 0, n);
-                            got += n;
-                            Interlocked.Add(ref bytesDone, n);
-                        }
-                        string sha = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-                        if (got != r.Size || sha != r.Sha) throw new InvalidDataException($"{r.Name}: size {got} / checksum do not match");
-                    }
+                    await Fetch(http, r.Url, part, r.Size, r.Sha, token, n => Interlocked.Add(ref bytesDone, n));
                     if (File.Exists(path)) File.Delete(path);
                     File.Move(part, path);
                     stamps[r.Name] = r.Sha;
@@ -451,7 +436,27 @@ namespace UsefulTORStuff {
             Log("film downloaded");
         }
 
-        private static string HashOf(string path) {
+        /// <summary>One file to disk, checked against size and SHA-256 (also used by TrailerFilm). Throws when it does not match.</summary>
+        internal static async Task Fetch(HttpClient http, string url, string target, long size, string sha256, CancellationToken token, Action<int> onBytes) {
+            using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+            resp.EnsureSuccessStatusCode();
+            using var input = await resp.Content.ReadAsStreamAsync(token);
+            using var output = File.Create(target);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buf = new byte[1 << 16];
+            long got = 0;
+            int n;
+            while ((n = await input.ReadAsync(buf, 0, buf.Length, token)) > 0) {
+                await output.WriteAsync(buf, 0, n, token);
+                hash.AppendData(buf, 0, n);
+                got += n;
+                onBytes(n);
+            }
+            string sha = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+            if (got != size || sha != sha256) throw new InvalidDataException($"{Path.GetFileName(target)}: size {got} / checksum do not match");
+        }
+
+        internal static string HashOf(string path) {
             try {
                 using var sha = SHA256.Create();
                 using var fs = File.OpenRead(path);
@@ -757,7 +762,7 @@ namespace UsefulTORStuff {
             return p;
         }
 
-        private static float Volume() {
+        internal static float Volume() {
             try { return Mathf.Clamp01(AmongUs.Data.DataManager.Settings.Audio.SfxVolume); } catch { return 1f; }
         }
 

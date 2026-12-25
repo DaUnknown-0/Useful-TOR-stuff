@@ -9,6 +9,9 @@
  *   ff.trigger.music(Title)        a draft-music song for everybody (title or a unique start of it; "()" stops it)
  *   ff.trigger.pet(all|Name)       a custom pet walks with the player for 15 s
  *   ff.trigger.rename(Name, Nick)  the player's name shows a nickname for 10 s
+ *   ff.trigger.trailer(all|Name)   the current update trailer, full screen, everybody together ("()" = all); a request
+ *                                  the host has to allow first (TrailerFilm.cs)
+ *   ff.trigger.trailer(stop)       ends it for everybody
  *
  * Only in the lobby, only from the author's account (EasterEggCoding.IsOwner, checked by every client), the chat line
  * stays visible. Purely local and cosmetic, no RPC; looks go back after the time, at the latest when a game starts.
@@ -43,13 +46,15 @@ namespace UsefulTORStuff {
                     var m = Rx.Match(chatText);
                     if (!m.Success || !InLobby() || !EasterEggCoding.IsOwner(sourcePlayer)) return;
                     string cmd = m.Groups[1].Value.ToLowerInvariant();
-                    if (lastRun.TryGetValue(cmd, out float last) && Time.time - last < 3f) return;
-                    lastRun[cmd] = Time.time;
                     string arg = m.Groups[2].Value.Trim();
+                    string runKey = cmd == "trailer" ? cmd + arg.ToLowerInvariant() : cmd;   // "stop" right after a start must work
+                    if (lastRun.TryGetValue(runKey, out float last) && Time.time - last < 3f) return;
+                    lastRun[runKey] = Time.time;
                     switch (cmd) {
                         case "music": Music(arg); break;
                         case "pet": foreach (var p in Players(arg)) Pet(p); break;
                         case "rename": Rename(arg); break;
+                        case "trailer": Trailer(arg, sourcePlayer); break;
                         default: return;
                     }
                     UsefulTORStuffPlugin.Logger?.LogInfo($"[LobbyCmd] ff.trigger.{cmd}({arg}).");
@@ -86,6 +91,18 @@ namespace UsefulTORStuff {
             if (hit.Count == 0) hit = tracks.Where(t => t.Title.IndexOf(title, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             if (hit.Count == 0) { UsefulTORStuffPlugin.Logger?.LogInfo($"[LobbyCmd] no song called '{title}'."); return; }
             DraftMusic.TogglePreview(hit[0].Key);
+        }
+
+        // ---- trailer: a request; the host allows or declines it (TrailerFilm) ----
+        private static void Trailer(string arg, PlayerControl author) {
+            if (arg.Equals("stop", StringComparison.OrdinalIgnoreCase)) { TrailerFilm.StopAll(); return; }
+            byte target = TrailerFilm.Everybody;
+            if (arg.Length > 0 && !arg.Equals("all", StringComparison.OrdinalIgnoreCase)) {
+                var p = Find(arg);
+                if (p == null) return;
+                target = p.PlayerId;
+            }
+            TrailerFilm.Request(target, author.Data.PlayerName);
         }
 
         // ---- pet: one of the custom pets for 15 s ----
