@@ -96,7 +96,7 @@ namespace UsefulTORStuff {
         internal static int GroupOf(Entry e) {
             switch (e.Id) {
                 case "hosttools.rescue": case "hosttools.plan": case "hostfix.presets.offer": return Offer;
-                case "hosttools.panel": case "uts.presets": case "uts.connections": case "uts.newcomershield": return Host;
+                case "hosttools.panel": case "uts.presets": case "uts.connections": case "uts.newcomershield": case "uts.consent": return Host;
                 case "uts.earlydeath": return Fast.AmHost ? Host : Round;   // guests see the numbers of the round there
                 case "uts.settingssearch": case "uts.sessionstats": case "uts.replay": return Round;
                 case "uts.draftmusic": case "uc.colorgrant": case "uts.trailer": case "halloween.radiomic": return Look;

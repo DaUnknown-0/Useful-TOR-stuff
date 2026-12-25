@@ -51,7 +51,7 @@ public class UsefulTORStuffPlugin : BasePlugin
 {
     public const string PluginGuid = "com.tormod.usefultorstuff";
     public const string PluginName = "TOR - Forgotten Fixes";
-    public const string PluginVersion = "1.8.1.3";
+    public const string PluginVersion = "1.8.1.4";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
 
     // Module byte for the mod-presence handshake (see UsefulVersionHandshake). Since the RPC
@@ -162,6 +162,7 @@ public class UsefulTORStuffPlugin : BasePlugin
         UTSRejoin.Bind(Config);
         IntroFilm.Bind(Config);
         LobbyMenuUI.Bind(Config);   // layout of the lobby menu (local)
+        HostConsent.Init(Config);   // the host decides about the author's lobby commands
         VipDeathScream.Bind(Config);
         OwnFailSound.Bind(Config);
         PacedOptionSync.Bind(Config);
@@ -555,6 +556,7 @@ public class UsefulTORStuffPlugin : BasePlugin
         // their entries in their own Awake, UC's colour grant through the AppDomain contract).
         AddComponent<LobbyMenuUI>();
         AddComponent<TrailerFilmDriver>();   // the update trailer: lobby menu entry and the author's lobby command
+        AddComponent<HostConsentDriver>();
 
         // Pets: main-thread pump for the online list and pending registrations.
         AddComponent<UTSPetsDriver>();
