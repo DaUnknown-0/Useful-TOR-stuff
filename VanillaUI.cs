@@ -594,7 +594,7 @@ namespace UsefulTORStuff {
             return Mathf.Clamp01(0.5f - outside);
         }
 
-        private static Sprite Draw(int w, int h, Func<float, float, float> alpha) {
+        internal static Sprite Draw(int w, int h, Func<float, float, float> alpha) {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             var px = new Color[w * h];
             for (int y = 0; y < h; y++)
