@@ -154,6 +154,7 @@ namespace UsefulTORStuff {
                         overlay.material = invertMaterial; // true colour negative (1 - rgb)
                         overlay.color = Color.white;
                         overlay.gameObject.SetActive(false);
+                        StreamPrivate.Hide(overlay.gameObject);
                     }
                     if (overlay == null) return;
 

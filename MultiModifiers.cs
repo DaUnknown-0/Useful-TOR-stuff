@@ -407,7 +407,7 @@ namespace UsefulTORStuff {
                         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
                     var cond = asm.GetType("TheOtherRoles.Patches.WinCondition");
                     if (field != null && cond != null && Enum.IsDefined(cond, "MiniLose")) field.SetValue(null, Enum.Parse(cond, "MiniLose"));
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[MultiModifiers] Mini lose names the exiled extra Mini {loser.Data.PlayerName}.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[MultiModifiers] Mini lose names the exiled extra Mini {loser.Data.PlayerName}.");
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[MultiModifiers] Mini lose correction failed: {e}");
                 }
@@ -590,7 +590,7 @@ namespace UsefulTORStuff {
                 SendBreakExtraArmor(target.PlayerId);
                 target.ShowFailedMurder();
                 me.killTimer = GameOptionsManager.Instance.currentNormalGameOptions.KillCooldown;
-                UsefulTORStuffPlugin.Logger?.LogInfo(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[MultiModifiers] extra armor of {target.Data?.PlayerName} held at the kill button (kill check hook not running).");
                 return true;
             } catch (Exception e) {

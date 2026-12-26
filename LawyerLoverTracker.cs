@@ -150,6 +150,7 @@ namespace UsefulTORStuff {
                     if (marker == null) {
                         marker = UnityEngine.Object.Instantiate(__instance.HerePoint, __instance.HerePoint.transform.parent, true);
                         marker.name = "UsefulLawyerLoverMarker";
+                        StreamPrivate.Hide(marker.gameObject);
                     }
 
                     Vector3 v = worldPos;

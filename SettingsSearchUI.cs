@@ -28,6 +28,10 @@
  * TOR's StringOption prefixes ignore them; Initialize of our rows is skipped (it would read vanilla values), and
  * their buttons get our own click events. updateSelection's tail (refreshing "the active TOR tab") throws while
  * our tab is the active one; the value, its config entry and the share are done before that point.
+ *
+ * What is redrawn (A19): a row costs an Instantiate with font materials, up to 150 of them made every click on
+ * plus or minus a hitch. A changed value now only touches the rows whose value, buttons or dimming really
+ * changed. The list is built anew only for other hits, 0.15 s after the last key, or for another language.
  */
 
 using System;
@@ -48,6 +52,9 @@ namespace UsefulTORStuff {
     // =====================================================================================================
     // What is found
     // =====================================================================================================
+    /// How much of a search tab has to be redrawn; the larger one wins.
+    internal enum SearchRedraw { None, Values, Hits, All }
+
     internal static class SettingsSearch {
         internal sealed class Group {
             public CustomOption Header;           // the section's header option (null: no header before it)
@@ -66,8 +73,46 @@ namespace UsefulTORStuff {
             UTSLocalization.LanguageApplied += () => {
                 haystack = null;
                 builtFor = -1;
-                SettingsSearchEdit.Dirty = SettingsSearchView.Dirty = true;
+                Raise(SearchRedraw.All);
             };
+        }
+
+        internal static void Raise(SearchRedraw need) { SettingsSearchEdit.Raise(need); SettingsSearchView.Raise(need); }
+
+        internal static List<int> Ids(List<Group> groups) {
+            var ids = new List<int>();
+            foreach (var g in groups) foreach (var o in g.Rows) ids.Add(o.id);
+            return ids;
+        }
+
+        /// One drawn row and what it shows right now.
+        internal sealed class Shown {
+            public CustomOption Option;
+            public TMP_Text Title, Value;
+            public GameOptionButton Minus, Plus;      // only where they work (host's edit menu)
+            private Color titleColor, valueColor;     // the prefab's own
+            private int selection;
+            private bool live = true;
+
+            internal Shown(CustomOption option, TMP_Text title, TMP_Text value) {
+                Option = option; Title = title; Value = value;
+                titleColor = title.color; valueColor = value.color;
+                selection = option.selection;         // the row was just built with it
+            }
+
+            internal void Refresh(bool first) {
+                bool now = Live(Option);
+                if (now != live) {
+                    live = now;
+                    Title.color = now ? titleColor : new Color(1f, 1f, 1f, 0.45f);
+                    Value.color = now ? valueColor : new Color(1f, 1f, 1f, 0.45f);
+                }
+                if (selection == Option.selection && !first) return;
+                selection = Option.selection;
+                if (!first) Value.text = ValueText(Option);
+                Minus?.SetInteractable(selection > 0);
+                Plus?.SetInteractable(selection < Option.selections.Length - 1);
+            }
         }
 
         internal static string SectionTitle(CustomOption header) =>
@@ -155,12 +200,13 @@ namespace UsefulTORStuff {
         internal static string RowTitle(CustomOption o) {
             if (o.isHeader && string.IsNullOrEmpty(o.heading)
                 && (o.type == Types.Neutral || o.type == Types.Crewmate || o.type == Types.Impostor || o.type == Types.Modifier))
-                return "Spawn Chance";
+                return UTSLocalization.Tr("tor.misc.spawnChanceLabel");
             return o.name;
         }
 
         internal static string ValueText(CustomOption o) {
-            try { return o.selections[o.selection].ToString(); } catch { return ""; }
+            try { return SettingsOverlayView.IsSwitch(o) ? SettingsOverlayView.SwitchText(o.selection == 1) : o.selections[o.selection].ToString(); }
+            catch { return ""; }
         }
 
         internal static bool Live(CustomOption o) => SettingsOverlayView.IsVisible(o);
@@ -220,8 +266,12 @@ namespace UsefulTORStuff {
         private static bool switching;
         private static readonly HashSet<IntPtr> ours = new HashSet<IntPtr>();
         private static StringOption field;
-        internal static bool Dirty;
+        private static readonly List<SettingsSearch.Shown> rows = new List<SettingsSearch.Shown>();
+        private static List<int> shownIds = new List<int>();
+        private static CustomGamemodes shownMode;
+        internal static SearchRedraw Need;
 
+        internal static void Raise(SearchRedraw need) { if (need > Need) Need = need; }
         internal static bool Visible => Tab != null && Fast.ActiveInHierarchy(Tab);
 
         [HarmonyPatch(typeof(GameSettingMenu), nameof(GameSettingMenu.Start))]
@@ -284,7 +334,7 @@ namespace UsefulTORStuff {
             Button.OnMouseOut.RemoveAllListeners();
             Button.OnMouseOver.RemoveAllListeners();
             Button.SelectButton(false);
-            Dirty = true;
+            Raise(SearchRedraw.All);
         }
 
         internal static void Show() {
@@ -299,7 +349,7 @@ namespace UsefulTORStuff {
                 if (buttons != null) foreach (var b in buttons) if (b != null) b.SelectButton(false);
                 Tab.SetActive(true);
                 Button?.SelectButton(true);
-                Dirty = true;
+                Raise(SearchRedraw.Hits);
             } catch (Exception e) { UsefulTORStuffPlugin.Logger?.LogWarning($"[SettingsSearch] show: {e.Message}"); }
         }
 
@@ -309,6 +359,7 @@ namespace UsefulTORStuff {
             var c = Gom.settingsContainer;
             for (int i = c.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(c.GetChild(i).gameObject);
             ours.Clear();
+            rows.Clear();
             field = null;
         }
 
@@ -352,9 +403,22 @@ namespace UsefulTORStuff {
 
         internal static void Render() {
             if (Gom == null) return;
-            Dirty = false;
-            Clear();
+            var need = Need;
+            Need = SearchRedraw.None;
+            var mode = SettingsOverlayView.TorGameMode();
+            bool built = field != null && mode == shownMode;
+            if (built && need == SearchRedraw.Values) { foreach (var r in rows) r.Refresh(false); return; }
             var groups = SettingsSearch.Find(out int total);
+            var ids = SettingsSearch.Ids(groups);
+            if (built && need != SearchRedraw.All && ids.SequenceEqual(shownIds)) {
+                Caret(true);
+                field.ValueText.text = SettingsSearch.CountText(total);
+                foreach (var r in rows) r.Refresh(false);
+                return;
+            }
+            Clear();
+            shownIds = ids;
+            shownMode = mode;
             bool host = Fast.AmHost;
             float num = 1.5f;
             Header(UTSLocalization.Tr("uts.settingssearch.title"), num);
@@ -372,17 +436,17 @@ namespace UsefulTORStuff {
                 num -= 0.63f;
                 foreach (var o in g.Rows) {
                     var row = Row(SettingsSearch.RowTitle(o), SettingsSearch.ValueText(o), num);
-                    if (!SettingsSearch.Live(o)) {
-                        row.TitleText.color = new Color(1f, 1f, 1f, 0.45f);
-                        row.ValueText.color = new Color(1f, 1f, 1f, 0.45f);
-                    }
+                    var shown = new SettingsSearch.Shown(o, row.TitleText, row.ValueText);
                     var opt = o;
                     if (host) {
-                        Wire(row.MinusBtn, () => { SettingsSearch.Step(opt, -1); Dirty = true; });
-                        Wire(row.PlusBtn, () => { SettingsSearch.Step(opt, +1); Dirty = true; });
-                        row.MinusBtn?.SetInteractable(opt.selection > 0);
-                        row.PlusBtn?.SetInteractable(opt.selection < opt.selections.Length - 1);
+                        // raised here too: updateSelection may throw in its tail, then its postfix does not run
+                        Wire(row.MinusBtn, () => { SettingsSearch.Step(opt, -1); Raise(SearchRedraw.Values); });
+                        Wire(row.PlusBtn, () => { SettingsSearch.Step(opt, +1); Raise(SearchRedraw.Values); });
+                        shown.Minus = row.MinusBtn;
+                        shown.Plus = row.PlusBtn;
                     } else row.SetAsPlayer();
+                    shown.Refresh(true);
+                    rows.Add(shown);
                     num -= 0.45f;
                 }
             }
@@ -401,8 +465,13 @@ namespace UsefulTORStuff {
         internal const StringNames Category = (StringNames)770077;   // not a real tab: TOR's patches leave it alone
         internal static LobbyViewSettingsPane Pane;
         internal static PassiveButton Button;
-        internal static bool Dirty;
-        private static ViewSettingsInfoPanel field;
+        private static ViewSettingsInfoPanel field, count;
+        private static readonly List<SettingsSearch.Shown> rows = new List<SettingsSearch.Shown>();
+        private static List<int> shownIds = new List<int>();
+        private static CustomGamemodes shownMode;
+        internal static SearchRedraw Need;
+
+        internal static void Raise(SearchRedraw need) { if (need > Need) Need = need; }
 
         internal static bool Visible =>
             Pane != null && Fast.ActiveInHierarchy(Pane.gameObject) && Pane.currentTab == Category;
@@ -424,7 +493,7 @@ namespace UsefulTORStuff {
             public static void Postfix(LobbyViewSettingsPane __instance, StringNames category) {
                 try {
                     if (Button != null && Button) Button.SelectButton(category == Category);
-                    if (category == Category) { __instance.taskTabButton?.SelectButton(false); Dirty = true; }
+                    if (category == Category) { __instance.taskTabButton?.SelectButton(false); Raise(SearchRedraw.Hits); }
                 } catch { }
             }
         }
@@ -435,6 +504,7 @@ namespace UsefulTORStuff {
             public static void Postfix(LobbyViewSettingsPane __instance) {
                 if (__instance.currentTab != Category) return;
                 Pane = __instance;
+                Raise(SearchRedraw.All);
                 try { Render(); } catch (Exception e) { UsefulTORStuffPlugin.Logger?.LogWarning($"[SettingsSearch] view: {e.Message}"); }
             }
         }
@@ -493,23 +563,37 @@ namespace UsefulTORStuff {
         internal static void Render() {
             var pane = Pane;
             if (pane == null) return;
-            Dirty = false;
+            var need = Need;
+            Need = SearchRedraw.None;
+            var mode = SettingsOverlayView.TorGameMode();
+            bool built = field != null && mode == shownMode;
+            if (built && need == SearchRedraw.Values) { foreach (var r in rows) r.Refresh(false); return; }
+            var groups = SettingsSearch.Find(out int total);
+            var ids = SettingsSearch.Ids(groups);
+            if (built && need != SearchRedraw.All && ids.SequenceEqual(shownIds)) {
+                Caret(true);
+                if (count != null) count.settingText.text = SettingsSearch.CountText(total);
+                foreach (var r in rows) r.Refresh(false);
+                return;
+            }
+            shownIds = ids;
+            shownMode = mode;
+            rows.Clear();
             for (int j = 0; j < pane.settingsInfo.Count; j++) if (pane.settingsInfo[j] != null) UnityEngine.Object.Destroy(pane.settingsInfo[j]);
             pane.settingsInfo.Clear();
-            field = null;
+            field = count = null;
 
-            var groups = SettingsSearch.Find(out int total);
             float num = 1.44f;
             int headers = 0, lines = 0, panels = 0, singles = 1;
 
             // the field: query on the left, number of hits on the right
             HeaderAt(pane, UTSLocalization.Tr("uts.settingssearch.title"), num); headers++;
             num -= 1.05f;
-            field = Panel(pane, UTSLocalization.Tr("uts.settingssearch.field"), SettingsSearch.FieldText(true), -8.95f, num, true);
+            field = Panel(pane, UTSLocalization.Tr("uts.settingssearch.field"), SettingsSearch.FieldText(true), -8.95f, num);
             field.settingText.enableAutoSizing = true;
             field.settingText.fontSizeMin = 1f;
             field.settingText.fontSizeMax = field.settingText.fontSize;
-            Panel(pane, UTSLocalization.Tr("uts.settingssearch.found"), SettingsSearch.CountText(total), -3f, num, true);
+            count = Panel(pane, UTSLocalization.Tr("uts.settingssearch.found"), SettingsSearch.CountText(total), -3f, num);
             lines++; panels += 2;
 
             foreach (var g in groups) {
@@ -520,7 +604,10 @@ namespace UsefulTORStuff {
                 foreach (var o in g.Rows) {
                     float x;
                     if (i % 2 == 0) { lines++; x = -8.95f; if (i > 0) num -= 0.85f; } else x = -3f;
-                    Panel(pane, SettingsSearch.RowTitle(o), SettingsSearch.ValueText(o), x, num, SettingsSearch.Live(o));
+                    var panel = Panel(pane, SettingsSearch.RowTitle(o), SettingsSearch.ValueText(o), x, num);
+                    var shown = new SettingsSearch.Shown(o, panel.titleText, panel.settingText);
+                    shown.Refresh(true);
+                    rows.Add(shown);
                     panels++;
                     i++;
                 }
@@ -542,17 +629,13 @@ namespace UsefulTORStuff {
             pane.settingsInfo.Add(h.gameObject);
         }
 
-        private static ViewSettingsInfoPanel Panel(LobbyViewSettingsPane pane, string title, string value, float x, float y, bool live) {
+        private static ViewSettingsInfoPanel Panel(LobbyViewSettingsPane pane, string title, string value, float x, float y) {
             var p = UnityEngine.Object.Instantiate(pane.infoPanelOrigin);
             p.transform.SetParent(pane.settingsContainer);
             p.transform.localScale = Vector3.one;
             p.transform.localPosition = new Vector3(x, y, -2f);
             p.SetInfo(StringNames.ImpostorsCategory, value, 61);
             p.titleText.text = title;
-            if (!live) {
-                p.titleText.color = new Color(1f, 1f, 1f, 0.45f);
-                p.settingText.color = new Color(1f, 1f, 1f, 0.45f);
-            }
             pane.settingsInfo.Add(p.gameObject);
             return p;
         }
@@ -588,10 +671,7 @@ namespace UsefulTORStuff {
     // values change while the search shows them (the host's own buttons, a share from the host, a preset)
     [HarmonyPatch(typeof(CustomOption), nameof(CustomOption.updateSelection))]
     internal static class SettingsSearchValuePatch {
-        public static void Postfix() {
-            SettingsSearchView.Dirty = true;
-            SettingsSearchEdit.Dirty = true;
-        }
+        public static void Postfix() => SettingsSearch.Raise(SearchRedraw.Values);
     }
 
     // =====================================================================================================
@@ -601,7 +681,8 @@ namespace UsefulTORStuff {
         public static SettingsSearchUI Instance { get; private set; }
         public SettingsSearchUI(IntPtr ptr) : base(ptr) { }
 
-        private float caretBlink, editRedrawAt;
+        private float caretBlink, typedAt = -1f;
+        private const float TypingPause = 0.15f;
         private bool caretOn, lockedByUs;
 
         public void Awake() {
@@ -648,13 +729,18 @@ namespace UsefulTORStuff {
                     if (edit) SettingsSearchEdit.Menu?.Close(); else SettingsSearchView.Close();
                     return;
                 }
-                if (changed) { SettingsSearchEdit.Dirty = true; SettingsSearchView.Dirty = true; caretOn = true; caretBlink = 0f; }
+                if (changed) {
+                    // the field follows every key, the hits come once the typing pauses
+                    SettingsSearch.Raise(SearchRedraw.Hits);
+                    typedAt = Time.unscaledTime;
+                    caretOn = true; caretBlink = 0f;
+                    if (edit) SettingsSearchEdit.Caret(true); else SettingsSearchView.Caret(true);
+                }
 
-                if (edit && SettingsSearchEdit.Dirty && Time.unscaledTime >= editRedrawAt) {
-                    // a rebuild instantiates every row: at most ten a second while typing fast
-                    editRedrawAt = Time.unscaledTime + 0.1f;
-                    SettingsSearchEdit.Render();
-                } else if (view && SettingsSearchView.Dirty) SettingsSearchView.Render();
+                var need = edit ? SettingsSearchEdit.Need : SettingsSearchView.Need;
+                if (need == SearchRedraw.Values || need != SearchRedraw.None && Time.unscaledTime - typedAt >= TypingPause) {
+                    if (edit) SettingsSearchEdit.Render(); else SettingsSearchView.Render();
+                }
 
                 caretBlink += Time.unscaledDeltaTime;
                 if (caretBlink > 0.5f) {
@@ -716,7 +802,7 @@ namespace UsefulTORStuff {
         [HideFromIl2Cpp]
         public void DiagQuery(string q) {
             SettingsSearch.Query = q ?? "";
-            SettingsSearchEdit.Dirty = true; SettingsSearchView.Dirty = true;
+            SettingsSearch.Raise(SearchRedraw.Hits);
         }
 
         /// <summary>Autotest: opens the host's edit menu (the lobby's EDIT button) on the search tab.</summary>

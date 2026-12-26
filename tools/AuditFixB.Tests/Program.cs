@@ -12,6 +12,10 @@ namespace UsefulTORStuff {
  public static class DraftLawyerConflict {public static int SelectionForSync(CustomOption o)=>o.selection;}
  public static class UsefulVersionHandshake {public static Dictionary<int,object> playerVersions=new();}
  public static class TorType {public static Type Get(string name)=>typeof(CustomOption).Assembly.GetType(name);}
+ internal static class SettingsPasteNote {public static int Applied,Refusals;public static List<CustomOption> Skipped=new();public static void Show(int applied,List<CustomOption> skipped){Applied=applied;Skipped=skipped;}public static void Refused()=>Refusals++;}
+ internal static class Fast {public static bool AmHost=>AmongUsClient.Instance?.AmHost==true;public static bool ClientUp=>AmongUsClient.Instance!=null;public static bool MeUp=>PlayerControl.LocalPlayer!=null;public static int PlayerCount=>PlayerControl.AllPlayerControls.Count;}
+ internal static class FeedbackToast {internal enum Kind{Info,Good,Warn} public static List<string> Shown=new();public static void Show(string text,Kind kind=Kind.Info,float seconds=0)=>Shown.Add(text);}
+ internal static class UTSLocalization {public static string Tr(string key)=>key;}
  public static class LobbyScreen {public static GameStartManager Current;public static GameStartManager InstanceOrNull()=>Current;}
 }
 class Program {
@@ -158,6 +162,16 @@ class Program {
   Time.realtimeSinceStartup+=.2f;Tick();
   Check(!PacedOptionSync.Sending&&sent.Count==0,"Hostwechsel verwirft alte Queue");
   AmongUsClient.Instance.HostId=1;
+  // Sendefehler: genau ein zweiter Versuch mit allen Optionen, danach ein Hinweis und keine Dauerschleife.
+  sent.Clear();FeedbackToast.Shown.Clear();AmongUsClient.Instance.FailSends=1;
+  PacedOptionSync.SendPaced(CustomOption.options.Where(o=>o.id==1301));Tick();
+  Check(PacedOptionSync.Sending&&sent.Count==0,"Nach einem Sendefehler wird neu eingereiht");Drain();
+  Check(sent.Sum(p=>(int)p.Bytes[0])==CustomOption.options.Count&&FeedbackToast.Shown.Count==0,"Zweiter Versuch schickt alle Optionen, ohne Hinweis");
+  sent.Clear();AmongUsClient.Instance.FailSends=2;
+  PacedOptionSync.SendPaced(CustomOption.options.Where(o=>o.id==1301));Drain();
+  Check(sent.Count==0&&FeedbackToast.Shown.Count==1&&AmongUsClient.Instance.FailSends==0,"Zweiter Fehler: Hinweis statt Dauerschleife");
+  PacedOptionSync.SendPaced(CustomOption.options.Where(o=>o.id==1301));Drain();
+  Check(sent.Count==1&&FeedbackToast.Shown.Count==1,"Danach sendet die nächste Änderung wieder normal");
  }
  static void ReceiveAndGate(CustomOption own,CustomOption missing) {
   AmongUsClient.Instance.AmHost=false;AmongUsClient.Instance.OnGameJoined();
@@ -183,7 +197,10 @@ class Program {
  static void Clipboard(CustomOption own) {
   own.selection=1;
   byte[] bad=AuditFixB_OptionCodec.Encode(new[]{(own.id,0),(1302,127)});
-  Check(CustomOption.deserializeOptions(bad)==0&&own.selection==1,"Ungültiger bekannter Index importiert nichts");
+  Check(CustomOption.deserializeOptions(bad)==2&&own.selection==0,"Ungültiger bekannter Index lässt nur diese Option aus");
+  Check(SettingsPasteNote.Applied==1&&SettingsPasteNote.Skipped.Count==1&&SettingsPasteNote.Skipped[0].id==1302,"Meldung nennt die ausgelassene Option");
+  own.selection=1;
+  Check(CustomOption.deserializeOptions(new byte[]{0,1})==0&&own.selection==1,"Kaputtes Format importiert nichts");
   byte[] good=AuditFixB_OptionCodec.Encode(new[]{(own.id,0),(999999,999)});
   Check(CustomOption.deserializeOptions(good)==2&&own.selection==0,"Unbekannte Clipboard-ID stört bekannte nicht");
   Check(own.entry.Value==0,"Import wird gespeichert");
@@ -193,10 +210,16 @@ class Program {
   Check(copied.Contains("!UTS2:"),"Erweitertes Clipboard hat expliziten Marker für alte TOR-Importer");
   cooldown.selection=0;
   Check(CustomOption.pasteFromClipboard()==3&&cooldown.selection==720,"Großer Cooldown inklusive Vanilla roundtrip");
+  // Dieselbe Option hat in dieser Version weniger Stufen: sie bleibt stehen, der Rest kommt an, der Knopf wird gelb.
+  var full=cooldown.selections;cooldown.selections=full.Take(10).ToArray();cooldown.selection=4;own.selection=own.selection==0?1:0;int before=own.selection;
+  Check(CustomOption.pasteFromClipboard()==2&&cooldown.selection==4&&own.selection!=before,"Code einer anderen Version: nur der unpassende Wert bleibt aus");
+  Check(SettingsPasteNote.Skipped.Count==1&&SettingsPasteNote.Skipped[0].id==2000,"Eingefügter Code meldet die Option");
+  cooldown.selections=full;
   Check(((Options)GameManager.Instance.LogicOptions.currentGameOptions).Value==123,"Aktuelle Vanilla-Werte kopiert");
   var parts=copied.Split('!');GUIUtility.systemCopyBuffer=parts[0]+"!"+parts[1]+"!AQ==";
   cooldown.selection=0;
   Check(CustomOption.pasteFromClipboard()==0&&cooldown.selection==0,"Defektes Vanilla-Clipboard übernimmt keine Modoptionen");
+  Check(SettingsPasteNote.Refusals==1,"Abgelehnter Code wird gemeldet");
   Check(CustomOption.deserializeOptions(AuditFixB_OptionCodec.Encode(new[]{(cooldown.id,720)}))==2,"Direkter neuer Deserialisierer");
   // TOR-045: Migration erfolgt vor loadVanillaOptions, kanonischer Eintrag gewinnt danach.
   var config=TheOtherRolesPlugin.Instance.Config;

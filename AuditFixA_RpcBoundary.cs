@@ -133,7 +133,9 @@ namespace UsefulTORStuff {
                 if (Time.unscaledTime >= nextLog) {
                     nextLog = Time.unscaledTime + 2f;
                     string what = names.TryGetValue(incoming, out string rpcName) ? " (" + rpcName + DropDetail(rpcName, reader) + ")" : "";
-                    UsefulTORStuffPlugin.Logger?.LogWarning($"[Audit A] RPC {incoming}{what} von Spieler {__instance?.PlayerId} verworfen.");
+                    // wer es war, verrät oft eine Rolle: das steht erst nach der Runde im Log (A13)
+                    UsefulTORStuffPlugin.Logger?.LogWarning($"[Audit A] RPC {incoming} verworfen.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[Audit A] RPC {incoming}{what} von Spieler {__instance?.PlayerId} verworfen.");
                 }
                 return false;
             }
@@ -424,7 +426,7 @@ namespace UsefulTORStuff {
                                 && !Arsonist.dousedPlayers.Any(y => y != null && y.PlayerId == p.PlayerId))
                     .Select(p => p.Data?.PlayerName ?? p.PlayerId.ToString()).ToList();
                 if (missing.Count > 0)
-                    UsefulTORStuffPlugin.Logger?.LogWarning($"[Audit A] ArsonistWin accepted although this client has no douse for: {string.Join(", ", missing)} (the Arsonist's game already ignited).");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[Audit A] ArsonistWin accepted although this client has no douse for: {string.Join(", ", missing)} (the Arsonist's game already ignited).");
             } catch { }
             return true;
         }
@@ -459,7 +461,11 @@ namespace UsefulTORStuff {
         private static bool ValidateUts(byte call, PlayerControl sender, AuditFixA_Payload d) {
             if (call == 240) call = d.Byte();
             switch (call) {
+                case 225: return d.Byte() == 0 && d.Byte() <= 100; // Download-Stand eines Gastes, nur Anzeige beim Host (DownloadLine).
                 case 226: { if (d.Byte() != 0 || d.Byte() > 3) return false; d.String(); return Host(sender); }
+                // Sheriff Hard Proof: 0 = der Lover hat es gesehen (Spieler), 1 = abgelehnter Schuss (Ziel, 0 Sheriff / 1 Thief).
+                // Wer das melden darf, prüft SheriffHardProof selbst, dort ist auch bekannt, wessen Lover es ist.
+                case 227: { byte kind = d.Byte(); return kind <= 1 && Exists(d.Byte()) && (kind == 0 || d.Byte() <= 1); }
                 case 228: { byte kind = d.Byte(); return kind == 0 ? d.Byte() <= 2 : kind == 1 && EasterEggCoding.IsOwner(sender); }
                 case 229: { byte kind = d.Byte(); d.Byte(); return kind == 0 ? Host(sender) : kind == 1; }
                 case 232: return d.Byte() == 0 && EasterEggCoding.IsOwner(sender);
@@ -496,7 +502,20 @@ namespace UsefulTORStuff {
                     for (uint i = 0; i < count; i++) { d.Byte(); d.Byte(); for (int j = 0; j < 4; j++) d.Packed(); }
                     if (d.Remaining != 0) d.Packed(); return true;
                 }
-                default: return false;
+                default: unchecked240 = true; return false;
+            }
+        }
+
+        private static bool unchecked240;
+
+        /// <summary>At startup: every registered module needs a case in ValidateUts, otherwise all its messages are dropped
+        /// at every receiver without anybody noticing (module 227 was like that from 27.11. to 26.12.2026).</summary>
+        internal static void WarnUncheckedModules() {
+            foreach (byte module in UTSRpc.Modules) {
+                unchecked240 = false;
+                try { ValidateUts(module, null, new AuditFixA_Payload(Array.Empty<byte>())); } catch { }
+                if (unchecked240)
+                    UsefulTORStuffPlugin.Logger?.LogWarning($"[Audit A] module {module} on channel 240 has no check in ValidateUts, every receiver drops its messages.");
             }
         }
         private static bool IdList(AuditFixA_Payload data) {

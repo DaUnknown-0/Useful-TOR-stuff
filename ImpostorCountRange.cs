@@ -258,7 +258,7 @@ namespace UsefulTORStuff {
                         // lobby size option allows (16 to 20: 4, more: 5).
                         int cap = players <= 6 ? 1 : players <= 8 ? 2 : players <= 15 ? 3 : players <= 20 ? 4 : 5;
                         if (rolledCount > cap) {
-                            UsefulTORStuffPlugin.Logger?.LogInfo($"[ImpostorCountRange] rolled {rolledCount}, capped to {cap} for {players} players.");
+                            RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[ImpostorCountRange] rolled {rolledCount}, capped to {cap} for {players} players.");
                             rolledCount = cap;
                         }
                     }
@@ -482,7 +482,7 @@ namespace UsefulTORStuff {
             // Audit 16.11. UTS-1-08: reine TOR-Gäste behalten sonst ihren Rekrutierungsbutton.
             if (!UsefulVersionHandshake.EveryoneHasMod()) {
                 if (AmongUsClient.Instance != null && AmongUsClient.Instance.AmHost)
-                    FeedbackToast.Show("Sidekick-Zusatzregeln inaktiv: Nicht alle Spieler haben dieselbe UTS-Version.");
+                    FeedbackToast.Show(UTSLocalization.Tr("uts.impostorcount.sidekick_inactive"));
                 return;
             }
 

@@ -114,6 +114,7 @@ internal sealed class FeelingCuteHat {
     internal static void Poll() {
         foreach (var costume in Costumes) costume.package.Poll();
         FeelingCuteSkin.Poll();
+        UnknownHat.Poll();
     }
 
     private void Register(byte[] data) {
@@ -160,6 +161,7 @@ internal sealed class FeelingCuteHat {
         loaded.SetValue(null, false);
         Registered = true;
         AnyRegistered = true;
+        UnknownHat.WearLate(ProductId);
         UsefulTORStuffPlugin.Logger?.LogInfo($"[{hatName}] Kostüm registriert.");
     }
 

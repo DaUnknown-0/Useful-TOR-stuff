@@ -201,7 +201,7 @@ namespace UsefulTORStuff {
             if (p == null) return res;
             var dl = UTSModDownloader.Instance;
             // Audit 16.11. UTS-3-04: fehlender Downloader darf keine Teilanwendung verursachen.
-            if (dl == null) { res.Errors.Add("Downloader nicht verfügbar"); return res; }
+            if (dl == null) { res.Errors.Add(UTSLocalization.Tr("uts.modpacks.no_downloader")); return res; }
             foreach (var e in UTSModCatalog.Entries) {
                 var want = p.Get(e.Id);
                 var state = UTSModCatalog.StateOf(e, out _);

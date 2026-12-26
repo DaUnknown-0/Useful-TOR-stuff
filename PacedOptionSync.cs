@@ -8,6 +8,7 @@
 // nach dem Start ohne Wartezeit (sonst kommen die Werte erst nach ResetVaribles an).
 // Höchstens 200 Optionen und 900 Nutzbytes pro Paket, mindestens 0,15 s Abstand.
 // BeginGame wartet auf die Queue, einschließlich eines beim Start gewählten Kartenpresets.
+// Scheitert ein Versand, wird genau einmal alles neu eingereiht. Scheitert auch das, sieht der Host einen Hinweis (A10).
 
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,7 @@ using UnityEngine;
 
 namespace UsefulTORStuff {
     public static class PacedOptionSync {
-        private const float Quiet = 1.0f, MaxWait = 4.0f, ChunkGap = 0.15f;
+        private const float Quiet = 1.0f, MaxWait = 4.0f, ChunkGap = 0.15f, RetryGap = 1.0f;
         private const int ChunkSize = 200;
 
         private static ConfigEntry<bool> Enabled;
@@ -30,6 +31,7 @@ namespace UsefulTORStuff {
         private static float firstAt, lastAt, nextChunk;
         private static List<CustomOption> queue;
         private static int chunksSent, optionsSent;
+        private static bool resending;   // this transfer already is the second attempt
         private static GameStartManager deferredStart;
         internal static bool StartDeferred => deferredStart != null;
         private static int queueGame = int.MinValue, queueHost = int.MinValue;
@@ -54,6 +56,7 @@ namespace UsefulTORStuff {
 
         private static void ResetQueue() {
             pending = false;
+            resending = false;
             queue = null;
             deferredStart = null;
             chunksSent = optionsSent = joins = 0;
@@ -161,8 +164,10 @@ namespace UsefulTORStuff {
                     EnsureLobby();
                     if (!CanSend()) { ResetQueue(); return; }
                     float now = Time.realtimeSinceStartup;
-                    if (pending && (now - lastAt >= Quiet || now - firstAt >= MaxWait || StartUnderWay())) StartSync();
-                    if (queue != null && now >= nextChunk) { SendChunk(); nextChunk = now + ChunkGap; }
+                    try {
+                        if (pending && (now - lastAt >= Quiet || now - firstAt >= MaxWait || StartUnderWay())) StartSync();
+                        if (queue != null && now >= nextChunk) { SendChunk(); nextChunk = now + ChunkGap; }
+                    } catch (Exception e) { SendFailed(e, now); return; }
                     if (deferredStart != null && queue == null && !pending && now >= nextChunk) {
                         var start = deferredStart;
                         // BeginGame prüft alle Sperren erneut. Die Kartenwahl bleibt bis dahin stabil.
@@ -173,6 +178,26 @@ namespace UsefulTORStuff {
                     UsefulTORStuffPlugin.Logger?.LogWarning($"[PacedOptionSync] send failed: {e.Message}");
                 }
             }
+        }
+
+        // One full second attempt, then a note for the host: the others may hold different values. A start that
+        // waits for the options waits for the second attempt too and is dropped with it.
+        private static void SendFailed(Exception error, float now) {
+            UsefulTORStuffPlugin.Logger?.LogWarning($"[PacedOptionSync] send failed{(resending ? " again" : ", queueing everything once more")}: {error.Message}");
+            if (!resending) {
+                try {
+                    QueueFullSync();
+                    if (queue != null) {
+                        resending = true;
+                        pending = false;
+                        chunksSent = optionsSent = 0;
+                        nextChunk = now + RetryGap;
+                        return;
+                    }
+                } catch (Exception e) { UsefulTORStuffPlugin.Logger?.LogWarning($"[PacedOptionSync] requeue failed: {e.Message}"); }
+            }
+            ResetQueue();
+            FeedbackToast.Show(UTSLocalization.Tr("uts.optionsync.failed"), FeedbackToast.Kind.Warn, 10f);
         }
 
         [HarmonyPatch(typeof(GameStartManager), nameof(GameStartManager.ResetStartState))]
@@ -252,6 +277,7 @@ namespace UsefulTORStuff {
             optionsSent += amount;
             if (queue.Count == 0) {
                 queue = null;
+                resending = false;
                 Log($"sent {optionsSent} option(s) in {chunksSent} packet(s).");
             }
         }

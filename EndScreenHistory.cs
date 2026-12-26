@@ -96,7 +96,7 @@ namespace UsefulTORStuff {
                     t.Before.Add(t.Current);
                     t.Current = colored;
                     t.CurrentKey = key;
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[EndScreenHistory] {name}: role change -> {key}");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[EndScreenHistory] {name}: role change -> {key}");
                 } catch { /* one unreadable player must not cost the others */ }
             }
         }
@@ -116,7 +116,7 @@ namespace UsefulTORStuff {
                     if (!wrongGuesses.TryGetValue(gid, out var list))
                         wrongGuesses[gid] = list = new List<string>();
                     list.Add(line);
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[EndScreenHistory] wrong guess by {guesser.Data.PlayerName}: {target.Data.PlayerName} as {role?.name}");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[EndScreenHistory] wrong guess by {guesser.Data.PlayerName}: {target.Data.PlayerName} as {role?.name}");
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogWarning($"[EndScreenHistory] guess record failed: {e.Message}");
                 }
@@ -143,6 +143,19 @@ namespace UsefulTORStuff {
                 UsefulTORStuffPlugin.Logger?.LogError($"[EndScreenHistory] reflection failed: {e.Message}");
             }
             return playerRolesField != null && nameProp != null && rolesProp != null;
+        }
+
+        // The round is over: the lines RoundLog held back (who had which role, who was protected) may be written now.
+        // Leaving in the middle of a round counts as well.
+        [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameEnd))]
+        private static class RoundLogEndPatch {
+            [HarmonyPriority(Priority.Last)]
+            public static void Postfix() => RoundLog.Flush();
+        }
+
+        [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.ExitGame))]
+        private static class RoundLogExitPatch {
+            public static void Postfix() => RoundLog.Flush();
         }
 
         [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameEnd))]

@@ -415,6 +415,7 @@ namespace UsefulTORStuff {
                     );
                     sabotageButton.MaxTimer = CooldownOption != null ? UTSGate.Num(CooldownOption) : 30f;
                     sabotageButton.Timer = sabotageButton.MaxTimer; // start on cooldown
+                    StreamPrivate.Hide(sabotageButton.actionButtonGameObject);
 
                     // Block the Camouflager's button while a mixup is active (other direction of the
                     // existing camo↔mixup block). Runs here at Priority.Low, after TOR built its button.

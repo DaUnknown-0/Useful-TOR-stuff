@@ -286,6 +286,13 @@ namespace UsefulTORStuff {
         private static List<CustomOption> OptionsOfType(Types type) =>
             optionsByType.TryGetValue(type, out var list) ? list : EmptyOptionList;
 
+        // The tables know these titles from TOR's own pages; "Page 3: ..." loses its number, the overlay shows its own.
+        private static string Heading(string key) {
+            string text = UTSLocalization.Tr(key);
+            int colon = key.StartsWith("tor.page.", StringComparison.Ordinal) ? text.IndexOfAny(new[] { ':', '：' }) : -1;
+            return text.Substring(colon + 1).Trim().ToUpperInvariant();
+        }
+
         private static string BuildPage(int page, CustomGamemodes mode, bool wideLayout) {
             EnsureChildIndex();
 
@@ -294,12 +301,12 @@ namespace UsefulTORStuff {
             Color titleColor;
 
             switch (page) {
-                case 1: title = "TOR SETTINGS";            titleColor = Category;                     blocks = BuildGeneral(mode);        break;
-                case 2: title = "ROLE AND MODIFIER RATES"; titleColor = Category;                     blocks = BuildRates();              break;
-                case 3: title = "IMPOSTOR ROLES";          titleColor = FactionColor(Types.Impostor); blocks = BuildType(Types.Impostor); break;
-                case 4: title = "NEUTRAL ROLES";           titleColor = FactionColor(Types.Neutral);  blocks = BuildType(Types.Neutral);  break;
-                case 5: title = "CREWMATE ROLES";          titleColor = FactionColor(Types.Crewmate); blocks = BuildType(Types.Crewmate); break;
-                case 6: title = "MODIFIERS";               titleColor = FactionColor(Types.Modifier); blocks = BuildType(Types.Modifier); break;
+                case 1: title = Heading("tor.tab.torSettings");   titleColor = Category;                     blocks = BuildGeneral(mode);        break;
+                case 2: title = Heading("tor.page.roleModifierRates"); titleColor = Category;                     blocks = BuildRates();              break;
+                case 3: title = Heading("tor.tab.impostorRoles"); titleColor = FactionColor(Types.Impostor); blocks = BuildType(Types.Impostor); break;
+                case 4: title = Heading("tor.tab.neutralRoles");  titleColor = FactionColor(Types.Neutral);  blocks = BuildType(Types.Neutral);  break;
+                case 5: title = Heading("tor.tab.crewmateRoles"); titleColor = FactionColor(Types.Crewmate); blocks = BuildType(Types.Crewmate); break;
+                case 6: title = Heading("tor.tab.modifiers");     titleColor = FactionColor(Types.Modifier); blocks = BuildType(Types.Modifier); break;
                 default: return null;
             }
 
@@ -334,8 +341,8 @@ namespace UsefulTORStuff {
             // TOR's own footer is the only hint that TAB/number keys page through this, so it stays -
             // just dimmed, because it is not information about the lobby.
             string footer = partCount > 1 && part + 1 < partCount
-                ? $"TAB for part {part + 2}/{partCount}, page number for more... ({pageTag}/7)"
-                : $"TAB or page number for more... ({pageTag}/7)";
+                ? UTSLocalization.Tr("uts.overlay.footer_part", $"{part + 2}/{partCount}", $"{pageTag}/7")
+                : UTSLocalization.Tr("tor.hud.pageNavHint", pageTag, 7);
             blocks.Add(new List<Line> { MakeLine(0, footer, Dim, "", null, Dim) });
 
             var sb = new StringBuilder();
@@ -484,16 +491,19 @@ namespace UsefulTORStuff {
 
             // collapse: one dimmed entry, wrapped by hand because the TMPs have word wrap off.
             var names = off.Select(o => CleanName(o) + ModTagPlain(o)).ToList();
-            var current = new StringBuilder("Off: ");
+            var current = new StringBuilder(SwitchText(false) + ": ");
             var wrapped = new List<string>();
+            bool empty = true;      // nothing behind the label or the indent yet
             for (int i = 0; i < names.Count; i++) {
                 string piece = names[i] + (i < names.Count - 1 ? "," : "");
-                if (current.Length > 5 && current.Length + 1 + piece.Length > MaxCollapsedLineChars) {
+                if (!empty && current.Length + 1 + piece.Length > MaxCollapsedLineChars) {
                     wrapped.Add(current.ToString());
                     current = new StringBuilder("     ");
+                    empty = true;
                 }
-                if (current.Length > 5) current.Append(' ');
+                if (!empty) current.Append(' ');
                 current.Append(piece);
+                empty = false;
             }
             wrapped.Add(current.ToString());
             foreach (var text in wrapped)
@@ -770,8 +780,32 @@ namespace UsefulTORStuff {
             }
         }
 
-        internal static string ValueOf(CustomOption option) {
-            object value = option.selections[option.selection];
+        // An option is a switch when the second of its two values is On, in English (the mods' own options, TOR's before
+        // the tables are applied) or in the word the tables gave TOR's. Any other pair of values ("Left|Right") is a
+        // choice and keeps the colour of a value. The first value is not asked: Unknown's Collection puts its own
+        // translation of "Off" there, next to an English "On".
+        private static string toggleFor, toggleOff = "Off", toggleOn = "On";
+        internal static bool IsSwitch(CustomOption option) {
+            var s = option?.selections;
+            if (s == null || s.Length != 2 || s[1] is not string on) return false;
+            return on == "On" || on == SwitchText(true);
+        }
+
+        /// <summary>Off or On in the player's language.</summary>
+        internal static string SwitchText(bool on) {
+            if (toggleFor != UTSLocalization.ActiveCode) {
+                toggleFor = UTSLocalization.ActiveCode;
+                var words = (UTSLocalization.TrOrNull("tor.optionvalue.toggleOffOn") ?? "Off|On").Split('|');
+                if (words.Length == 2) { toggleOff = words[0]; toggleOn = words[1]; }
+            }
+            return on ? toggleOn : toggleOff;
+        }
+
+        internal static string ValueOf(CustomOption option) => ValueOf(option, option.selection);
+
+        internal static string ValueOf(CustomOption option, int selection) {
+            object value = option.selections[selection];
+            if (IsSwitch(option)) return SwitchText(selection == 1);
             // TOR's float options accumulate step error, so the raw ToString() can read "1,6000003"
             // (with a comma, on a German locale). Two decimals, invariant, fixes both.
             if (value is float f) return f.ToString("0.##", CultureInfo.InvariantCulture);
@@ -786,7 +820,7 @@ namespace UsefulTORStuff {
         private static Color ValueColor(CustomOption option) {
             if (SettingsChangeMarks.Changed(option)) return ChangedInk;
             string value = ValueOf(option);
-            if (value == "On") return ValueOn;
+            if (IsSwitch(option)) return option.selection == 1 ? ValueOn : Dim;
             if (value == "Off" || value == "0%") return Dim;
             return ValueNumber;
         }
@@ -867,12 +901,10 @@ namespace UsefulTORStuff {
         // which is exactly what the first build did. The owner is instead read the way the CLR knows
         // it: every mod keeps its options in its own static fields, so scanning each mod assembly's
         // static CustomOption / CustomOption[] / object fields names the creator with certainty.
-        private static readonly Dictionary<string, string> TagByAssembly = new Dictionary<string, string> {
-            { "UnknownsCollection",  " [UC]" },
-            { "UsefulTORStuff",      " [FF]" },
-            { "TOR-ChanceModifier",  " [Chance]" },
-            { "Nightfall",           " [NF]" },
-        };
+        // The assemblies and their tags come from the mod catalog, so a new mod brings its tag along.
+        private static readonly Dictionary<string, string> TagByAssembly = UTSModCatalog.Entries
+            .Where(e => e.OptionTag != null)
+            .ToDictionary(e => System.IO.Path.GetFileNameWithoutExtension(e.AssetName), e => $" [{e.OptionTag}]");
 
         // Built ONCE, from the lobby-join hook - never lazily from the render path. Reading a static
         // field runs that type's initializer if it has not run yet, and a mod's type initializer can

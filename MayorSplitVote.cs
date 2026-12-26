@@ -139,7 +139,7 @@ namespace UsefulTORStuff {
                 if (!__result.TryGetValue(main, out int n) || n < 2) return;     // TOR did not count him twice there
                 if (n - 1 <= 0) __result.Remove(main); else __result[main] = n - 1;
                 __result[second] = (__result.TryGetValue(second, out int m) ? m : 0) + 1;
-                UsefulTORStuffPlugin.Logger?.LogInfo($"[MayorSplit] Mayor's second vote: {main} -> {second}.");
+                RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[MayorSplit] Mayor's second vote: {main} -> {second}.");
             } catch (Exception e) {
                 UsefulTORStuffPlugin.Logger?.LogError($"[MayorSplit] count failed: {e}");
             }
@@ -209,6 +209,7 @@ namespace UsefulTORStuff {
                         var sr = go.GetComponent<SpriteRenderer>();
                         sr.sprite = Swapper.getCheckSprite();
                         AddDigit(go, sr);
+                        StreamPrivate.Hide(go);
                         var pb = go.GetComponent<PassiveButton>();
                         pb.OnClick.RemoveAllListeners();
                         byte id = pva.TargetPlayerId;

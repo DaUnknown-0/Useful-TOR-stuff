@@ -8,6 +8,7 @@ namespace UsefulTORStuff {
         private readonly byte[] bytes;
         private int position;
         internal int Remaining => bytes.Length - position;
+        internal AuditFixA_Payload(byte[] bytes) => this.bytes = bytes;
         internal AuditFixA_Payload(MessageReader reader) {
             if (reader == null || reader.Buffer == null || reader.Offset < 0 || reader.Position < 0
                 || reader.Length < reader.Position) throw new FormatException("Ungültiger Reader-Bereich");

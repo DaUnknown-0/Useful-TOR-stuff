@@ -4,7 +4,7 @@
 
 /*
  * FeedbackOwner - who receives the notes: the mod's author, recognised the same way as UTS's
- * EasterEggCoding does it (SHA-256 of the account's PUID, or of the friend code without one), so the
+ * EasterEggCoding does it (SHA-256 of the account's PUID), so the
  * id itself is not in the source. Every client finds the author on its own; nothing is announced.
  */
 
@@ -17,7 +17,6 @@ internal static class FeedbackOwner
 {
     private static readonly string[] OwnerHashes = {
         "d10f0e308524211c45d93ec3300efca28e35488ea35598196c67b1ababb7fc19",   // PUID
-        "cf2eab42fba217e7af4237f7a3bcd35402f2790602e07d92c6344096701480c6",   // friend code
     };
 
     /// <summary>Self test only: the local client acts as a normal player for a moment.</summary>
@@ -28,7 +27,7 @@ internal static class FeedbackOwner
         try {
             if (p == null || p.Data == null) return false;
             if (p == PlayerControl.LocalPlayer && (ForceGuest || FeedbackModule.DiagForceGuest?.Value == true)) return false;
-            return Matches(p.Data.Puid) || Matches(p.Data.FriendCode);
+            return Matches(p.Data.Puid);
         } catch { return false; }
     }
 

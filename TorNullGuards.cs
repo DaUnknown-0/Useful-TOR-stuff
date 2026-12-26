@@ -421,7 +421,7 @@ namespace UsefulTORStuff {
                         byte key = staleKeys[i];
                         Bloody.active.Remove(key);
                         Bloody.bloodyKillerMap.Remove(key);
-                        UsefulTORStuffPlugin.Logger?.LogInfo(
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger,
                             $"[TorNullGuards] dropped stale Bloody entry for missing killer {key} - " +
                             "the marked killer left before Bloody.duration ran out.");
                     }

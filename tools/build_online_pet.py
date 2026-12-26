@@ -23,8 +23,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OWNER = ["d10f0e308524211c45d93ec3300efca28e35488ea35598196c67b1ababb7fc19",
-         "cf2eab42fba217e7af4237f7a3bcd35402f2790602e07d92c6344096701480c6"]
+OWNER = ["d10f0e308524211c45d93ec3300efca28e35488ea35598196c67b1ababb7fc19"]
 
 
 def frames(spec):

@@ -134,6 +134,7 @@ namespace UsefulTORStuff {
                 sr.sprite = Arrow.getSprite();
                 sr.color = ArrowColor;
                 go.transform.localScale = Vector3.one * 0.6f;
+                StreamPrivate.Hide(go);
                 var a = new Pointer { arrow = go, image = sr, target = pos, nextAim = Time.time + 0.25f };
                 arrows.Add((a, task));
                 Place(a, lp, 1f);

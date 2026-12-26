@@ -591,7 +591,7 @@ namespace UsefulTORStuff {
                     if (shielded.Count == 0 || target == null) return true;
                     if (AntiStartKill.ShieldFreeMode()) return true;
                     if (!shielded.Contains(target.PlayerId)) return true;
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[NewcomerShield] blocked a vanilla kill on {target.Data?.PlayerName} (shielded).");
                     return false;
                 } catch { return true; }
@@ -710,7 +710,7 @@ namespace UsefulTORStuff {
                     jackalKillButtonField ??= typeof(CustomOption).Assembly.GetType("TheOtherRoles.HudManagerStartPatch")
                         ?.GetField("jackalKillButton", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
                     if (jackalKillButtonField?.GetValue(null) as TheOtherRoles.Objects.CustomButton != __instance) return true;
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[NewcomerShield] the Jackal's kill on the shielded {t.Data?.PlayerName} was refused.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[NewcomerShield] the Jackal's kill on the shielded {t.Data?.PlayerName} was refused.");
                     return false;
                 } catch { return true; }
             }

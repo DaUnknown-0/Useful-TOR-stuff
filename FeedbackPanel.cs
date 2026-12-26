@@ -615,6 +615,7 @@ internal static class FeedbackPanel
     {
         public static void Postfix(HudManager __instance)
         {
+            FeedbackToast.Tick();   // also shows notes of other modules (settings code, resend warning)
             if (!FeedbackModule.Active) return;
             // the panel's own key reads see the real keys; everything else is locked while it is open
             using var _ = FeedbackInputLock.Own();
@@ -625,7 +626,6 @@ internal static class FeedbackPanel
                 if (!IsOpen && FeedbackInputLock.Engaged && FeedbackInputLock.Owner == "feedback") FeedbackInputLock.Release();
                 FeedbackNet.Tick();
                 FeedbackHitboxes.Tick();
-                FeedbackToast.Tick();
                 FeedbackButton.Tick(__instance);
                 FeedbackSelfTest.Tick();
             } catch (Exception e) {

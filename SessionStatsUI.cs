@@ -73,12 +73,15 @@ namespace UsefulTORStuff {
                           () => Instance?.Toggle(), VanillaUI.Blue);
             LobbyMenu.Add("uts.replay", 40, RoundReplay.ShouldShowButton, () => UTSLocalization.Tr("uts.replay.button"),
                           RoundReplay.OpenView, VanillaUI.Teal);
+            SettingsRestoreUI.Register();
         }
 
         public void Update() {
             SessionStats.Tick();
             GhostKillFeed.Tick();
             SettingsChangeFeed.Tick();
+            SettingsRestoreUI.Tick();
+            DownloadLine.Tick();
             LobbyReturnWatch.Tick();
             RoundReplay.Tick();
             if (panelRoot != null && Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }

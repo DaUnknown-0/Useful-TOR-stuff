@@ -59,7 +59,8 @@ public class AmongUsClient {
  public InnerNet.InnerNetClient.GameStates GameState;
  public readonly List<(float At,byte[] Bytes)> Sent=new();
  public Hazel.MessageWriter StartRpcImmediately(uint net,byte id,Hazel.SendOption send,int target)=>new();
- public void FinishRpcImmediately(Hazel.MessageWriter writer)=>Sent.Add((UnityEngine.Time.realtimeSinceStartup,writer.Bytes.ToArray()));
+ public int FailSends;
+ public void FinishRpcImmediately(Hazel.MessageWriter writer) {if(FailSends>0){FailSends--;throw new Exception("Sendefehler");}Sent.Add((UnityEngine.Time.realtimeSinceStartup,writer.Bytes.ToArray()));}
  public void OnGameJoined() {}
 }
 public class PlayerPhysics { public void CoSpawnPlayer() {} }

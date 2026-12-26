@@ -26,6 +26,17 @@ namespace UsefulTORStuff {
         public static bool Changed(CustomOption option) =>
             lastRound != null && option != null && lastRound.TryGetValue(option.id, out int s) && s != option.selection;
 
+        /// <summary>Every option that differs from the last round, with the selection it had then, in menu order.</summary>
+        internal static List<(CustomOption Option, int Selection)> Differences() {
+            var list = new List<(CustomOption, int)>();
+            anyAt = 0;   // asked again after a restore: no half-second old answer
+            if (lastRound == null) return list;
+            foreach (var o in CustomOption.options)
+                if (o?.selections != null && o.id != 0 && lastRound.TryGetValue(o.id, out int s) && s != o.selection && s >= 0 && s < o.selections.Length)
+                    list.Add((o, s));
+            return list;
+        }
+
         private static long anyAt;
         private static bool anyCached;
 

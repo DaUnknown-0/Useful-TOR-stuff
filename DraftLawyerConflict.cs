@@ -215,7 +215,7 @@ namespace UsefulTORStuff {
                     // ModeRandom, and ModeHide as a safety net (the hold should have kept it off the buttons)
                     RoleId = RandomOtherOnButtons(other);
                 }
-                UsefulTORStuffPlugin.Logger?.LogInfo($"[DraftLawyer] pick {(TheOtherRoles.RoleId)before} while {taken.Value} is taken (mode {mode}): now {(TheOtherRoles.RoleId)RoleId}.");
+                RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[DraftLawyer] pick {(TheOtherRoles.RoleId)before} while {taken.Value} is taken (mode {mode}): now {(TheOtherRoles.RoleId)RoleId}.");
             } catch (Exception e) {
                 UsefulTORStuffPlugin.Logger?.LogError($"[DraftLawyer] pick swap failed: {e}");
             }
@@ -283,7 +283,7 @@ namespace UsefulTORStuff {
                         // The grant replaces the swapped pick: only a player who really is a Crewmate gets it.
                         if (p.Data.Role == null || p.Data.Role.IsImpostor
                             || !RoleInfo.getRoleInfoForPlayer(p, false).Any(r => r.roleId == TheOtherRoles.RoleId.Crewmate)) {
-                            UsefulTORStuffPlugin.Logger?.LogWarning($"[DraftLawyer] player {id} claimed a Guesser but is no Crewmate - not granted.");
+                            RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[DraftLawyer] player {id} claimed a Guesser but is no Crewmate - not granted.");
                             continue;
                         }
                         MessageWriter w = AmongUsClient.Instance.StartRpcImmediately(PlayerControl.LocalPlayer.NetId,
@@ -291,7 +291,7 @@ namespace UsefulTORStuff {
                         w.Write(id);
                         AmongUsClient.Instance.FinishRpcImmediately(w);
                         RPCProcedure.setGuesserGm(id);
-                        UsefulTORStuffPlugin.Logger?.LogInfo($"[DraftLawyer] player {id} is a Guesser on top (Crewmate + Guesser).");
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[DraftLawyer] player {id} is a Guesser on top (Crewmate + Guesser).");
                     }
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[DraftLawyer] guesser grant failed: {e}");

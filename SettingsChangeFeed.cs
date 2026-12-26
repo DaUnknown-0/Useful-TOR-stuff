@@ -68,6 +68,7 @@ namespace UsefulTORStuff {
         private static string ValueOf(CustomOption o, int selection) {
             try {
                 if (o.selections == null || selection < 0 || selection >= o.selections.Length) return "?";
+                if (SettingsOverlayView.IsSwitch(o)) return SettingsOverlayView.SwitchText(selection == 1);
                 return o.selections[selection]?.ToString() ?? "?";
             } catch { return "?"; }
         }
@@ -83,6 +84,9 @@ namespace UsefulTORStuff {
             return $"{Clean(top.name)} <color=#8C9AAD>{Sym('·', "/")}</color> {name}";
         }
 
+        /// "Role / Option" without colours, for lines outside this card.
+        internal static string PlainLabel(CustomOption o) => Plain(LabelOf(o));
+
         // One line per option: TOR breaks long names over two lines ("Max Amount Of Roles" / "To Choose
         // From") and marks child options with a leading "- " for its own indented list.
         private static string Clean(string name) {
@@ -94,6 +98,9 @@ namespace UsefulTORStuff {
             }
             return n;
         }
+
+        internal static string RichLabel(CustomOption o) => LabelOf(o);
+        internal static string Arrow => Sym('→', ">");
 
         // Arrow and dot only where the card's font has them (VanillaUI.SetText would otherwise switch the
         // whole card to TMP's default face for one glyph).
@@ -114,6 +121,10 @@ namespace UsefulTORStuff {
             if (o == null) return false;
             try {
                 string now = value ?? "?";
+                if (SettingsOverlayView.IsSwitch(o)) {
+                    int at = Array.FindIndex(o.selections, s => s as string == now);
+                    if (at >= 0) now = SettingsOverlayView.SwitchText(at == 1);
+                }
                 var e = entries.FirstOrDefault(x => x.Id == o.id);
                 if (e == null) {
                     e = new Entry { Id = o.id, Old = ValueOf(o, o.selection) };

@@ -500,7 +500,6 @@ namespace UsefulTORStuff {
         private static float introSearchAt;
         internal static string LastSwap { get; private set; }   // diagnostics: name of the clip the draft source got
 
-        internal static Track Upcoming => upcoming;
         internal static Track Current => current;
 
         // TOR clears isRunning only at the end of its coroutine, so a draft cut short (leaving the game)

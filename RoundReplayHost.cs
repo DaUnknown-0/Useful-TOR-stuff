@@ -96,6 +96,8 @@ namespace UsefulTORStuff {
         // The map from the ship itself: the game options are wrong in freeplay (always the lobby's
         // map; freeplay test 2026-10-02 loaded the Skeld for Polus, Airship and Fungle). Index = the
         // ShipPrefabs index. Any other class (Submerged...) is -1 and takes the live copy.
+        // An Atlas map answers 0 here on purpose: it is built from the Skeld's bundle, which has to stay loaded for its
+        // copy. That it is no Skeld is decided by ActiveMap (VanillaLoadable), its name by SafeMapName.
         private static int MapIdOf(ShipStatus ship) {
             if (ship == null) return -1;
             string cls = "";

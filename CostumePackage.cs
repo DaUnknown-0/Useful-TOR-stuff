@@ -2,17 +2,20 @@
 // Licensed under GPL-3.0-or-later. See LICENSE for details.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Net.Http;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
+using HarmonyLib;
 
 namespace UsefulTORStuff;
 
 /// <summary>
 /// Ein Kostümpaket aus UTS-Music/costumes: zuerst aus dem Cache (Größe + SHA-256), sonst im Hintergrund geladen.
 /// Das Ergebnis wird im Hauptthread über <see cref="Poll"/> abgeholt, weil Texturen nur dort entstehen dürfen.
+/// Abgebrochen wird nur bei Stillstand (FileDownload). Was nicht geklappt hat, wird beim Betreten einer Lobby noch einmal versucht.
 /// </summary>
 internal sealed class CostumePackage {
     private const string AssetUrl = "https://raw.githubusercontent.com/DaUnknown-0/UTS-Music/main/costumes/";
@@ -21,6 +24,8 @@ internal sealed class CostumePackage {
     private readonly int size;
     private readonly Action<byte[]> ready;
     private Task<byte[]> download;
+    private bool failed;
+    private static readonly List<CostumePackage> all = new();
 
     internal CostumePackage(string label, string file, int size, string hash, Action<byte[]> ready) {
         this.label = label;
@@ -28,6 +33,7 @@ internal sealed class CostumePackage {
         this.size = size;
         this.hash = hash;
         this.ready = ready;
+        all.Add(this);
     }
 
     private string CacheFile => Path.Combine(BepInEx.Paths.BepInExRootPath, "uts-costumes", file);
@@ -54,7 +60,29 @@ internal sealed class CostumePackage {
         var complete = download;
         download = null;
         try { Deliver(complete.GetAwaiter().GetResult()); }
-        catch (Exception ex) { Warn("Das Kostüm konnte nicht geladen werden. " + ex.Message); }
+        catch (Exception ex) {
+            failed = !FileDownload.Pointless(ex.Message);
+            Warn("Das Kostüm konnte nicht geladen werden. " + ex.Message);
+        }
+    }
+
+    [HarmonyPatch(typeof(AmongUsClient), nameof(AmongUsClient.OnGameJoined))]
+    private static class RetryInLobby {
+        private static void Postfix() {
+            foreach (var package in all) {
+                if (!package.failed || package.download != null) continue;
+                package.failed = false;
+                package.download = Task.Run(package.Fetch);
+            }
+        }
+    }
+
+    /// <summary>Ein Eintrag aus dem schon geprüften Paket auf der Platte, null wenn er fehlt.</summary>
+    internal byte[] ReadCached(string name) {
+        try {
+            using var archive = ZipFile.OpenRead(CacheFile);
+            return ReadEntry(archive, name);
+        } catch (Exception ex) { Warn($"{name}: {ex.Message}"); return null; }
     }
 
     private void Deliver(byte[] data) {
@@ -72,27 +100,9 @@ internal sealed class CostumePackage {
             loopback.Host == "127.0.0.1" && local.EndsWith("/", StringComparison.Ordinal))
             source = local;
 
-        using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
-        using var http = new HttpClient();
-        using var response = await http.GetAsync(source + file, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
-        response.EnsureSuccessStatusCode();
-        using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
-        var data = new byte[size];
-        int offset = 0, count;
-        while (offset < data.Length && (count = await stream.ReadAsync(data.AsMemory(offset), deadline.Token)) > 0)
-            offset += count;
-        if (offset != data.Length || await stream.ReadAsync(new byte[1], deadline.Token) != 0 || !Verify(data))
-            throw new InvalidDataException("Größe oder SHA-256 des Kostümpakets stimmt nicht.");
-
-        Directory.CreateDirectory(Path.GetDirectoryName(CacheFile));
-        string temporary = CacheFile + "." + Guid.NewGuid().ToString("N") + ".part";
-        try {
-            File.WriteAllBytes(temporary, data);
-            File.Move(temporary, CacheFile, true);
-        } finally {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
-        return data;
+        string error = await FileDownload.ToFile(source + file, CacheFile, size, hash, null, null, CancellationToken.None);
+        if (error != null) throw new IOException(error);
+        return File.ReadAllBytes(CacheFile);
     }
 
     internal static byte[] ReadEntry(ZipArchive archive, string name) {

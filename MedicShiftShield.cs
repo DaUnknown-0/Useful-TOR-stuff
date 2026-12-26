@@ -68,7 +68,7 @@ namespace UsefulTORStuff {
                     Medic.futureShielded = null;
                     Medic.usedShield = false;
 
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         "[MedicShiftShield] The previous medic died with a shield still queued for "
                         + $"{lost}, so it was never placed. Charge returned to the new medic and the "
                         + "stale target cleared.");

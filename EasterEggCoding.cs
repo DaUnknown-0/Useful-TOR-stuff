@@ -10,7 +10,7 @@
  * the game: over his ghost and on his meeting plate. Voted out in that first meeting, the exile screen
  * adds "<name> continues to code the mod." below the usual line (which stays: it is game information).
  *
- * Who the author is: SHA-256 of his account's PUID (or, without one, of his friend code), so the id
+ * Who the author is: SHA-256 of his account's PUID, so the id
  * itself is not in this public source. Every client with this mod recognises him on its own; nothing
  * is sent. Purely cosmetic: no role, no win, no vote is touched.
  *
@@ -39,9 +39,10 @@ using Object = UnityEngine.Object;
 
 namespace UsefulTORStuff {
     public static class EasterEggCoding {
+        // Only the PUID. A friend code is a name and four digits: its hash can be guessed, so it does not belong into a
+        // public source (A12). Everybody the friend code recognised is recognised by the PUID (one person, two entries).
         private static readonly string[] OwnerHashes = {
-            "d10f0e308524211c45d93ec3300efca28e35488ea35598196c67b1ababb7fc19",   // PUID
-            "cf2eab42fba217e7af4237f7a3bcd35402f2790602e07d92c6344096701480c6",   // friend code
+            "d10f0e308524211c45d93ec3300efca28e35488ea35598196c67b1ababb7fc19",
         };
 
         /// <summary>The author's id hashes, for features locked to him (UTSPets).</summary>
@@ -65,7 +66,7 @@ namespace UsefulTORStuff {
             try {
                 if (p == null || p.Data == null) return false;
                 if (diagForceLocal && p == PlayerControl.LocalPlayer) return true;
-                return Matches(p.Data.Puid) || Matches(p.Data.FriendCode);
+                return Matches(p.Data.Puid);
             } catch { return false; }
         }
 
@@ -83,7 +84,7 @@ namespace UsefulTORStuff {
             string shots = BepInEx.Paths.BepInExRootPath;
             if (diagStep == 0 && t > 10f) {
                 diagStep = 1;
-                bool real = Matches(lp.Data.Puid) || Matches(lp.Data.FriendCode);
+                bool real = Matches(lp.Data.Puid);
                 UsefulTORStuffPlugin.Logger?.LogInfo($"[EasterEgg] diag: local player recognised by id: {real}");
                 if (!real) diagForceLocal = true;
                 owner = 255; nextOwnerLookup = 0f;
@@ -118,7 +119,7 @@ namespace UsefulTORStuff {
 
         // The same author check for callers that only have account ids (the wardrobe in the main menu has no
         // PlayerControl), see UnknownHat.cs.
-        internal static bool IsOwnerId(string puid, string friendCode) => Matches(puid) || Matches(friendCode);
+        internal static bool IsOwnerId(string puid) => Matches(puid);
 
         // id -> is the author: the lookup runs every 2 s for every player while he is not in the game, and the
         // ids do not change, so each one is hashed once.
@@ -227,7 +228,7 @@ namespace UsefulTORStuff {
                     // death first, then the round count: a death on the exile screen still counts as round one
                     if (!coding && info.IsDead && meetingsDone == 0) {
                         coding = true;
-                        UsefulTORStuffPlugin.Logger?.LogInfo("[EasterEgg] the author died in round one: Coding...");
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger, "[EasterEgg] the author died in round one: Coding...");
                     }
                     if (coding && diedAt < 0f) diedAt = Time.time;
                     if (coding) progress = GameProgress();

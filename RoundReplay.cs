@@ -275,8 +275,8 @@ namespace UsefulTORStuff {
 
         private static string SafeMapName() {
             try {
-                var atlas = AppDomain.CurrentDomain.GetData("UnknownsAtlas.ActiveMap") as string;
-                if (!string.IsNullOrEmpty(atlas)) return atlas;
+                string atlas = ActiveMap.Name;
+                if (atlas != null) return atlas;
                 return ((MapNames)GameOptionsManager.Instance.CurrentGameOptions.MapId).ToString();
             } catch { return "?"; }
         }

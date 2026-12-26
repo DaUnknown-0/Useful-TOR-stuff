@@ -125,6 +125,7 @@ namespace UsefulTORStuff {
         }
 
         public static int RegisteredCount => handlers.Count;
+        internal static IEnumerable<byte> Modules => handlers.Keys;
 
         // ---- Host authorization (AUDIT-2026-08-11.md, H-3) ----
         //
@@ -164,7 +165,7 @@ namespace UsefulTORStuff {
         public static bool RequireOwnerOrHost(PlayerControl sender, PlayerControl owner, string what) {
             if (IsHost(sender)) return true;
             if (owner != null && sender != null && sender.PlayerId == owner.PlayerId) return true;
-            UsefulTORStuffPlugin.Logger?.LogWarning(
+            RoundLog.Info(UsefulTORStuffPlugin.Logger,
                 $"[UTSRpc] owner-only message '{what}' from player {sender?.PlayerId.ToString() ?? "?"} " +
                 $"(owner is {owner?.PlayerId.ToString() ?? "none"}) - ignored.");
             return false;

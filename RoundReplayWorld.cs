@@ -125,7 +125,7 @@ namespace UsefulTORStuff {
         private static bool VanillaLoadable() {
             try {
                 if (recMapId < 0) return false;
-                if (!string.IsNullOrEmpty(AppDomain.CurrentDomain.GetData("UnknownsAtlas.ActiveMap") as string)) return false;
+                if (ActiveMap.Key != null) return false;
                 var prefabs = AmongUsClient.Instance?.ShipPrefabs;
                 return prefabs != null && recMapId < prefabs.Count && prefabs[recMapId] != null;
             } catch { return false; }

@@ -52,6 +52,8 @@ namespace UsefulTORStuff
         // Optional: Ordner/Dateien des Mods relativ zum BepInEx-Ordner, die der Löschen-Knopf mit entfernt
         // (Asset-Caches usw.). Fehlt der Schlüssel, greift die Tabelle in ModManagerDelete.
         public string[] DeletePaths;
+        // Die installierte Fassung hat keinen eigenen Updater, CatalogUpdater übernimmt.
+        internal bool NeedsCatalogUpdater;
     }
 
     // Zentrale Registry für alle Mods. Liest Mod-Daten aus AppDomain (keine Compile-Zeit-Referenzen).
@@ -252,286 +254,54 @@ namespace UsefulTORStuff
             }
         }
 
-        // Setzt HasUpdate und TriggerUpdate Callbacks via Reflection auf Updater-Instanzen.
-        private static void SetupUpdateCallbacks(ModInfo modInfo)
+        // Der Updater jeder Mod: "Typ, Assembly". Jeder hat eine statische Eigenschaft Instance und dieselben Methoden
+        // (siehe Kopf von ModUpdater.cs); in älteren Fassungen kann eine davon fehlen.
+        private static readonly Dictionary<string, string> UpdaterTypes = new Dictionary<string, string>
+        {
+            { "com.tormod.usefultorstuff", "UsefulTORStuff.UsefulTORStuffUpdater, UsefulTORStuff" },
+            { "com.tormod.chancemodifier", "TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier" },
+            { "com.trackerteam.hostfix", "HostFixPlugin.HostFixUpdater, HostFixPlugin" },
+            { "com.tormod.unknownscollection", "UnknownsCollection.UnknownsCollectionUpdater, UnknownsCollection" },
+            { "com.tormod.nightfall", "Nightfall.NightfallUpdater, Nightfall" },
+            { "com.daunknown0.atlas", "UnknownsAtlas.AtlasUpdater, UnknownsAtlas" },
+            { "com.daunknown.unknownshalloween", "UnknownsHalloween.HalloweenUpdater, UnknownsHalloween" },
+            { "com.daunknown.unknownscoldcase", "UnknownsColdCase.ColdCaseUpdater, UnknownsColdCase" },
+            { "com.daunknown.smokescreen", "UnknownsSmokescreen.SmokescreenUpdater, UnknownsSmokescreen" },   // erst nach 1.0.1.4
+        };
+
+        // Verbindet eine Mod mit ihrem Updater. Eine Katalog-Mod, deren installierte Fassung keinen hat, bekommt den aus dem
+        // CatalogUpdater. Mods außerhalb des Katalogs (nur lokal verteilt) haben keine Updates.
+        private static void SetupUpdateCallbacks(ModInfo mod)
         {
             try
             {
-                if (modInfo.Guid == "com.tormod.chancemodifier")
+                var type = UpdaterTypes.TryGetValue(mod.Guid, out var name) ? Type.GetType(name) : null;
+                if (type == null)
                 {
-                    modInfo.HasUpdate = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var hasUpdateMethod = type?.GetMethod("HasUpdate");
-                        return instance != null && hasUpdateMethod != null && (bool)hasUpdateMethod.Invoke(instance, null);
-                    };
-                    modInfo.TriggerUpdate = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var triggerMethod = type?.GetMethod("TriggerUpdateFromManager");
-                        triggerMethod?.Invoke(instance, null);
-                    };
-                    modInfo.GetUpdateState = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetUpdateState");
-                        return instance != null && method != null ? (int)method.Invoke(instance, null) : 0;
-                    };
-                    modInfo.GetUpdateProgress = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetUpdateProgress");
-                        return instance != null && method != null ? (float)method.Invoke(instance, null) : 0f;
-                    };
-                    modInfo.GetCheckCompleted = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetCheckCompleted");
-                        return instance != null && method != null && (bool)method.Invoke(instance, null);
-                    };
-                    modInfo.TriggerCheck = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("TriggerCheckFromManager");
-                        method?.Invoke(instance, null);
-                    };
-                    modInfo.GetReleaseNotes = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetReleaseNotes");   // F2: probe — null on older installs
-                        return instance != null && method != null ? method.Invoke(instance, null) as string : null;
-                    };
-                    modInfo.HasChannelRelease = (s) => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("HasChannelRelease");
-                        return instance != null && m != null && (bool)m.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.TriggerChannelSwitch = (s) => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("TriggerChannelSwitch");
-                        m?.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.ReleasesLoaded = () => {
-                        var type = Type.GetType("TOR_ChanceModifier.ChanceModUpdater, TOR-ChanceModifier");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("ReleasesLoaded");
-                        return instance != null && m != null ? (bool)m.Invoke(instance, null) : true;
-                    };
+                    if (UTSModCatalog.ByGuid(mod.Guid) is { External: false }) CatalogUpdater.Connect(mod);
+                    return;
                 }
-                else if (modInfo.Guid == "com.trackerteam.hostfix")
+
+                // null, solange es die Instanz noch nicht oder die Methode in dieser Fassung nicht gibt
+                object Call(string method, params object[] args)
                 {
-                    modInfo.HasUpdate = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var hasUpdateMethod = type?.GetMethod("HasUpdate");
-                        return instance != null && hasUpdateMethod != null && (bool)hasUpdateMethod.Invoke(instance, null);
-                    };
-                    modInfo.TriggerUpdate = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var triggerMethod = type?.GetMethod("TriggerUpdateFromManager");
-                        triggerMethod?.Invoke(instance, null);
-                    };
-                    modInfo.GetUpdateState = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetUpdateState");
-                        return instance != null && method != null ? (int)method.Invoke(instance, null) : 0;
-                    };
-                    modInfo.GetUpdateProgress = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetUpdateProgress");
-                        return instance != null && method != null ? (float)method.Invoke(instance, null) : 0f;
-                    };
-                    modInfo.GetCheckCompleted = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetCheckCompleted");
-                        return instance != null && method != null && (bool)method.Invoke(instance, null);
-                    };
-                    modInfo.TriggerCheck = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("TriggerCheckFromManager");
-                        method?.Invoke(instance, null);
-                    };
-                    modInfo.GetReleaseNotes = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var method = type?.GetMethod("GetReleaseNotes");   // F2: probe — null on older installs
-                        return instance != null && method != null ? method.Invoke(instance, null) as string : null;
-                    };
-                    modInfo.HasChannelRelease = (s) => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("HasChannelRelease");
-                        return instance != null && m != null && (bool)m.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.TriggerChannelSwitch = (s) => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("TriggerChannelSwitch");
-                        m?.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.ReleasesLoaded = () => {
-                        var type = Type.GetType("HostFixPlugin.HostFixUpdater, HostFixPlugin");
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("ReleasesLoaded");
-                        return instance != null && m != null ? (bool)m.Invoke(instance, null) : true;
-                    };
+                    object updater = type.GetProperty("Instance")?.GetValue(null);
+                    return updater == null ? null : type.GetMethod(method)?.Invoke(updater, args);
                 }
-                else if (modInfo.Guid == "com.tormod.usefultorstuff")
-                {
-                    modInfo.HasUpdate = () => UsefulTORStuffUpdater.Instance?.HasUpdate() ?? false;
-                    modInfo.TriggerUpdate = () => UsefulTORStuffUpdater.Instance?.TriggerUpdateFromManager();
-                    modInfo.GetUpdateState = () => UsefulTORStuffUpdater.Instance?.GetUpdateState() ?? 0;
-                    modInfo.GetUpdateProgress = () => UsefulTORStuffUpdater.Instance?.GetUpdateProgress() ?? 0f;
-                    modInfo.GetCheckCompleted = () => UsefulTORStuffUpdater.Instance?.GetCheckCompleted() ?? false;
-                    modInfo.TriggerCheck = () => UsefulTORStuffUpdater.Instance?.TriggerCheckFromManager();
-                    modInfo.GetReleaseNotes = () => UsefulTORStuffUpdater.Instance?.GetReleaseNotes();
-                    modInfo.HasChannelRelease = (s) => UsefulTORStuffUpdater.Instance?.HasChannelRelease(s) ?? false;
-                    modInfo.TriggerChannelSwitch = (s) => UsefulTORStuffUpdater.Instance?.TriggerChannelSwitch(s);
-                    modInfo.ReleasesLoaded = () => UsefulTORStuffUpdater.Instance?.ReleasesLoaded() ?? true;
-                }
-                else if (modInfo.Guid == "com.tormod.unknownscollection")
-                {
-                    var tn = "UnknownsCollection.UnknownsCollectionUpdater, UnknownsCollection";
-                    modInfo.HasUpdate = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("HasUpdate");
-                        return instance != null && m != null && (bool)m.Invoke(instance, null);
-                    };
-                    modInfo.TriggerUpdate = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        type?.GetMethod("TriggerUpdateFromManager")?.Invoke(instance, null);
-                    };
-                    modInfo.GetUpdateState = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetUpdateState");
-                        return instance != null && m != null ? (int)m.Invoke(instance, null) : 0;
-                    };
-                    modInfo.GetUpdateProgress = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetUpdateProgress");
-                        return instance != null && m != null ? (float)m.Invoke(instance, null) : 0f;
-                    };
-                    modInfo.GetCheckCompleted = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetCheckCompleted");
-                        return instance != null && m != null && (bool)m.Invoke(instance, null);
-                    };
-                    modInfo.TriggerCheck = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        type?.GetMethod("TriggerCheckFromManager")?.Invoke(instance, null);
-                    };
-                    modInfo.GetReleaseNotes = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetReleaseNotes");
-                        return instance != null && m != null ? m.Invoke(instance, null) as string : null;
-                    };
-                    modInfo.HasChannelRelease = (s) => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("HasChannelRelease");
-                        return instance != null && m != null && (bool)m.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.TriggerChannelSwitch = (s) => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        type?.GetMethod("TriggerChannelSwitch")?.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.ReleasesLoaded = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("ReleasesLoaded");
-                        return instance != null && m != null ? (bool)m.Invoke(instance, null) : true;
-                    };
-                }
-                else if (modInfo.Guid == "com.tormod.nightfall" || modInfo.Guid == "com.daunknown0.atlas"
-                         || modInfo.Guid == "com.daunknown.unknownshalloween"
-                         || modInfo.Guid == "com.daunknown.unknownscoldcase")
-                {
-                    // Nightfall, Unknown's Atlas, Unknown's Halloween and Unknown's Cold Case ship the same updater
-                    // surface under their own type
-                    var tn = modInfo.Guid == "com.daunknown0.atlas"
-                        ? "UnknownsAtlas.AtlasUpdater, UnknownsAtlas"
-                        : modInfo.Guid == "com.daunknown.unknownshalloween"
-                            ? "UnknownsHalloween.HalloweenUpdater, UnknownsHalloween"
-                            : modInfo.Guid == "com.daunknown.unknownscoldcase"
-                                ? "UnknownsColdCase.ColdCaseUpdater, UnknownsColdCase"
-                                : "Nightfall.NightfallUpdater, Nightfall";
-                    modInfo.HasUpdate = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("HasUpdate");
-                        return instance != null && m != null && (bool)m.Invoke(instance, null);
-                    };
-                    modInfo.TriggerUpdate = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        type?.GetMethod("TriggerUpdateFromManager")?.Invoke(instance, null);
-                    };
-                    modInfo.GetUpdateState = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetUpdateState");
-                        return instance != null && m != null ? (int)m.Invoke(instance, null) : 0;
-                    };
-                    modInfo.GetUpdateProgress = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetUpdateProgress");
-                        return instance != null && m != null ? (float)m.Invoke(instance, null) : 0f;
-                    };
-                    modInfo.GetCheckCompleted = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetCheckCompleted");
-                        return instance != null && m != null && (bool)m.Invoke(instance, null);
-                    };
-                    modInfo.TriggerCheck = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        type?.GetMethod("TriggerCheckFromManager")?.Invoke(instance, null);
-                    };
-                    modInfo.GetReleaseNotes = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("GetReleaseNotes");
-                        return instance != null && m != null ? m.Invoke(instance, null) as string : null;
-                    };
-                    modInfo.HasChannelRelease = (s) => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("HasChannelRelease");
-                        return instance != null && m != null && (bool)m.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.TriggerChannelSwitch = (s) => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        type?.GetMethod("TriggerChannelSwitch")?.Invoke(instance, new object[] { s });
-                    };
-                    modInfo.ReleasesLoaded = () => {
-                        var type = Type.GetType(tn);
-                        var instance = type?.GetProperty("Instance")?.GetValue(null);
-                        var m = type?.GetMethod("ReleasesLoaded");
-                        return instance != null && m != null ? (bool)m.Invoke(instance, null) : true;
-                    };
-                }
+                mod.HasUpdate = () => Call("HasUpdate") is true;
+                mod.TriggerUpdate = () => Call("TriggerUpdateFromManager");
+                mod.GetUpdateState = () => Call("GetUpdateState") is int state ? state : 0;
+                mod.GetUpdateProgress = () => Call("GetUpdateProgress") is float progress ? progress : 0f;
+                mod.GetCheckCompleted = () => Call("GetCheckCompleted") is true;
+                mod.TriggerCheck = () => Call("TriggerCheckFromManager");
+                mod.GetReleaseNotes = () => Call("GetReleaseNotes") as string;
+                mod.HasChannelRelease = stable => Call("HasChannelRelease", stable) is true;
+                mod.TriggerChannelSwitch = stable => Call("TriggerChannelSwitch", stable);
+                mod.ReleasesLoaded = () => !(Call("ReleasesLoaded") is false);
             }
             catch (Exception ex)
             {
-                UsefulTORStuffPlugin.Logger?.LogWarning($"Failed to setup callbacks for {modInfo.Guid}: {ex}");
+                UsefulTORStuffPlugin.Logger?.LogWarning($"Failed to setup callbacks for {mod.Guid}: {ex}");
             }
         }
 

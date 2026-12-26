@@ -271,6 +271,75 @@ namespace UsefulTORStuff {
         public static void Clickable(GameObject box, Action onClick, int radius = RadiusBox) => Hover(box, radius, onClick);
 
         // ====================================================================
+        // Scroll area: wheel, drag and a bar on the right. The caller fills the content from the top
+        // (anchors 0..1 at its upper edge) and sets its height.
+        // ====================================================================
+        public const float ScrollbarWidth = 14f;
+
+        public static ScrollRect ScrollArea(GameObject parent, Vector2 offsetMin, Vector2 offsetMax, out RectTransform content) {
+            var view = new GameObject("ScrollView");
+            view.transform.SetParent(parent.transform, false);
+            var svr = Rect(view, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
+            svr.offsetMin = offsetMin;
+            svr.offsetMax = offsetMax;
+
+            var scroll = view.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 35f;
+            scroll.inertia = false;
+
+            var viewport = new GameObject("Viewport");
+            viewport.transform.SetParent(view.transform, false);
+            var vrt = Rect(viewport, Vector2.zero, Vector2.one, new Vector2(0, 1));
+            vrt.offsetMin = Vector2.zero;
+            vrt.offsetMax = new Vector2(-ScrollbarWidth, 0);
+            viewport.AddComponent<RectMask2D>();
+            // invisible, only there to be hit: over plain text the wheel would find nothing to scroll
+            var hit = viewport.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            hit.raycastTarget = true;
+
+            var go = new GameObject("Content");
+            go.transform.SetParent(viewport.transform, false);
+            content = Rect(go, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1));
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = Vector2.zero;
+
+            scroll.viewport = vrt;
+            scroll.content = content;
+            scroll.verticalScrollbar = ScrollBar(view);
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return scroll;
+        }
+
+        private static UnityEngine.UI.Scrollbar ScrollBar(GameObject view) {
+            var bar = Rounded(view, Field, 5);
+            bar.name = "Scrollbar";
+            var barRect = Rect(bar, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 1));
+            barRect.sizeDelta = new Vector2(ScrollbarWidth - 4f, 0);
+            barRect.anchoredPosition = Vector2.zero;
+
+            var slidingArea = new GameObject("SlidingArea");
+            slidingArea.transform.SetParent(bar.transform, false);
+            Stretch(slidingArea);
+
+            var handle = Rounded(slidingArea, Frame, 5);
+            handle.name = "Handle";
+            var handleRect = handle.GetComponent<RectTransform>();
+            handleRect.sizeDelta = Vector2.zero;
+            var handleImg = handle.GetComponent<Image>();
+            handleImg.raycastTarget = true;
+
+            var scrollbar = bar.AddComponent<UnityEngine.UI.Scrollbar>();
+            scrollbar.direction = UnityEngine.UI.Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = handleRect;
+            scrollbar.targetGraphic = handleImg;
+            return scrollbar;
+        }
+
+        // ====================================================================
         // Buttons
         // ====================================================================
         public static GameObject Button(GameObject parent, string label, Vector2 pos, Vector2 size, Color color, Action onClick,

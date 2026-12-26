@@ -61,7 +61,7 @@ namespace UsefulTORStuff {
                 try {
                     if (VoteBlockKey(playerId1) == null && VoteBlockKey(playerId2) == null) return true;
                     if (!UsefulVersionHandshake.EveryoneHasMod()) return true;
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[NewcomerMeetingProtection] a swap with a protected newcomer ({playerId1}/{playerId2}) was refused.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[NewcomerMeetingProtection] a swap with a protected newcomer ({playerId1}/{playerId2}) was refused.");
                     // TOR takes the charge right after this local call (MeetingPatch, Swapper.charges--): give it back first,
                     // so a refused swap costs nothing (Opus audit 2026-10-21, N1). Only the Swapper's own client calls it locally.
                     try {
@@ -116,7 +116,7 @@ namespace UsefulTORStuff {
                     string key = VoteBlockKey(suspectIdx);
                     if (key == null) return true;
 
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[NewcomerMeetingProtection] refused a vote by {srcPlayerId} against protected "
                         + $"newcomer {suspectIdx}.");
 
@@ -204,9 +204,9 @@ namespace UsefulTORStuff {
 
                 // The same feedback TOR gives for a Medic-shielded guess: the fail cue plus a line
                 // to read, rather than a click that silently does nothing.
-                try { SoundEffectsManager.play("fail"); } catch { }
+                try { if (!StreamPrivate.MuteSound) SoundEffectsManager.play("fail"); } catch { }
                 NotifyLocal(key);
-                UsefulTORStuffPlugin.Logger?.LogInfo(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[NewcomerMeetingProtection] refused to open the guess UI on protected newcomer {targetId}.");
                 return false;
             } catch { return true; }
@@ -225,12 +225,12 @@ namespace UsefulTORStuff {
                     if (dyingTargetId == killerId) return true;
                     if (GuessBlockKey(dyingTargetId) == null) return true;
                     if (!UsefulVersionHandshake.EveryoneHasMod()) {
-                        UsefulTORStuffPlugin.Logger?.LogWarning(
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger,
                             $"[NewcomerMeetingProtection] a protected newcomer ({dyingTargetId}) was guessed, but "
                             + "not every client has this mod - letting the shot through to avoid a life/death desync.");
                         return true;
                     }
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[NewcomerMeetingProtection] blocked a guesser shot on protected newcomer {dyingTargetId}.");
                     return false;
                 } catch { return true; }

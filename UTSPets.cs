@@ -13,10 +13,9 @@
  * sheet). Chip picture and name come from CosmeticData.SetPreview/CoLoadIcon/GetItemName.
  *
  * Sources:
- *   - built in: Bit, the companion drone of The Unknown (Resources/pets/pet_bit.png, rendered from the film model in
- *     Assets/Branding/bit_pet), locked to the mod's author like the costume The Unknown (UnknownHat.cs).
  *   - online: pets/pets.json on main of DaUnknown-0/UTS-Music, sheets next to it (size + SHA-256 checked, kept in
- *     BepInEx/uts-pets; tools/build_online_pet.py writes both). An entry with the key of a built-in pet replaces its sheet.
+ *     BepInEx/uts-pets; tools/build_online_pet.py writes both). Bit, the companion drone of The Unknown, was in the DLL until 26.12.2026
+ *     and comes only from here now (source: Resources/pets, Assets/Branding/bit_pet).
  *     New or changed entries apply at once: new pets join the list, a changed sheet shows on the next frame.
  *   - other mods: a mod may hand over its own pets through the AppDomain key "UTSPets.External" (object[] of entries,
  *     each object[] { string key, string name, byte[] sheet PNG, string layout JSON as in pets.json, string carrier or null,
@@ -86,7 +85,7 @@ namespace UsefulTORStuff {
 
         internal sealed class Def {
             public string Key, Name, Author = "DaUnknown-0", Carrier;
-            public string File, Sha256;               // online: file name in the repo; built in: null
+            public string File, Sha256;               // online: file name in the repo; from another mod: null
             public long Size;
             public byte[] Sheet;                      // sheet (PNG) once available
             public int CellW, CellH, Cols = 6;
@@ -140,21 +139,9 @@ namespace UsefulTORStuff {
         internal static void Init() {
             try { UTSRpc.Register(RpcModule, HandleRpc); }
             catch (Exception e) { Warn($"rpc registration failed: {e.Message}"); }
-            try { Enqueue(BuiltInBit()); }
-            catch (Exception e) { Warn($"built-in pet failed: {e.Message}"); }
             try { LoadFromDisk(); }
             catch (Exception e) { Warn($"cached list unreadable: {e.Message}"); }
             Refresh(true, "start");
-        }
-
-        private static Def BuiltInBit() {
-            var sheet = ReadResource("UsefulTORStuff.Resources.pets.pet_bit.png");
-            var meta = ReadResource("UsefulTORStuff.Resources.pets.pet_bit.json");
-            if (sheet == null || meta == null) throw new FileNotFoundException("pet_bit resources missing");
-            var d = new Def { Key = "bit", Name = "Bit", Carrier = "pet_UFO", Sheet = sheet, Locks = new HashSet<string>(EasterEggCoding.OwnerHashList) };
-            using var doc = JsonDocument.Parse(meta);
-            ReadLayout(doc.RootElement, d);
-            return d;
         }
 
         private static void ReadLayout(JsonElement e, Def d) {
@@ -197,7 +184,7 @@ namespace UsefulTORStuff {
             refreshing = true;
             Task.Run(async () => {
                 try {
-                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };   // the list only, the sheets go through FileDownload
                     http.DefaultRequestHeaders.UserAgent.ParseAdd("UsefulTORStuff-Pets");
                     var resp = await http.GetAsync(BaseUrl + ListName + "?t=" + DateTime.UtcNow.Ticks).ConfigureAwait(false);
                     if (!resp.IsSuccessStatusCode) { mainQueue.Enqueue(() => Log($"no online list ({(int)resp.StatusCode}, {why})")); return; }
@@ -211,10 +198,9 @@ namespace UsefulTORStuff {
                             if (b.Length == d.Size && Sha(b) == d.Sha256) data = b;
                         }
                         if (data == null) {
-                            var b = await http.GetByteArrayAsync(BaseUrl + d.File).ConfigureAwait(false);
-                            if (b.Length != d.Size || Sha(b) != d.Sha256) { mainQueue.Enqueue(() => Warn($"{d.Key}: {d.File} failed the size/hash check")); continue; }
-                            File.WriteAllBytes(path, b);
-                            data = b;
+                            string error = await FileDownload.ToFile(BaseUrl + d.File, path, d.Size, d.Sha256, "UsefulTORStuff-Pets", null, default).ConfigureAwait(false);
+                            if (error != null) { mainQueue.Enqueue(() => Warn($"{d.Key}: {d.File}: {error}")); continue; }
+                            data = File.ReadAllBytes(path);
                         }
                         d.Sheet = data;
                     }
@@ -1064,17 +1050,6 @@ namespace UsefulTORStuff {
                 popover.PlayMap(MapNames.Skeld);
                 Log("diag: freeplay started");
             } catch (Exception e) { Warn($"diag: freeplay failed: {e.Message}"); }
-        }
-
-        // ---------------------------------------------------------------- helpers
-
-        private static byte[] ReadResource(string name) {
-            using var s = typeof(UTSPets).Assembly.GetManifestResourceStream(name);
-            if (s == null) return null;
-            var data = new byte[s.Length];
-            int read = 0;
-            while (read < data.Length) { int n = s.Read(data, read, data.Length - read); if (n <= 0) break; read += n; }
-            return read == data.Length ? data : null;
         }
     }
 

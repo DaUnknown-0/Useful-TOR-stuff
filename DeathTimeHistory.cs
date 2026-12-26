@@ -497,11 +497,14 @@ namespace UsefulTORStuff {
         }
 
         // The map from the ship (the options name the lobby's map, which a random-map setting overrides).
-        // Atlas/Submerged ships: id -1, the ship object's name.
+        // Maps of Unknown's Atlas stand in the Skeld's ship: id -1 and the name Atlas gives. Submerged: id -1, the
+        // ship object's name.
         private static (int, string) MapNow() {
             try {
                 var ship = ShipStatus.Instance;
                 if (ship == null) return (-1, "");
+                string atlas = ActiveMap.Name;
+                if (atlas != null) return (-1, atlas);
                 string cls = "";
                 try { cls = ship.GetIl2CppType().Name; } catch { }
                 switch (cls) {

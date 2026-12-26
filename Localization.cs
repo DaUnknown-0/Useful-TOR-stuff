@@ -154,10 +154,6 @@ namespace UsefulTORStuff {
         public static string VanillaOrNull(string stringName) =>
             vanillaActive.TryGetValue(stringName, out var t) && t.Length > 0 ? t : null;
 
-        /// English source text of a key (reverse-mapping helper, e.g. for text-keyed surfaces).
-        public static string EnglishOrNull(string key) =>
-            english.TryGetValue(key, out var e) ? e : null;
-
         /// All keys of the English reference table with a given prefix.
         public static IEnumerable<KeyValuePair<string, string>> EnglishEntries(string prefix) {
             foreach (var kv in english)
@@ -272,13 +268,8 @@ namespace UsefulTORStuff {
         private static void LoadTable(string code, Dictionary<string, string> into) {
             into.Clear();
             try {
-                var asm = Assembly.GetExecutingAssembly();
-                using var s = asm.GetManifestResourceStream(
-                    $"UsefulTORStuff.Resources.Localization.{code}.json");
-                if (s != null) {
-                    using var r = new StreamReader(s, Encoding.UTF8);
-                    ParseFlatJson(r.ReadToEnd(), into);
-                }
+                var data = UTSAssets.ReadResource($"UsefulTORStuff.Resources.Localization.{code}.json");   // gzip in the DLL
+                if (data != null) ParseFlatJson(Encoding.UTF8.GetString(data), into);
             } catch (Exception e) {
                 UsefulTORStuffPlugin.Logger?.LogWarning($"[Loc] embedded table {code} failed: {e.Message}");
             }

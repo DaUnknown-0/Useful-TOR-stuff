@@ -145,7 +145,8 @@ namespace UsefulTORStuff {
                 // play means everyone in the meeting hears it (intended). Reuses the bundled "vultureEat"
                 // clip — SoundEffectsManager is public static in TOR's assembly.
                 if (SoundOption != null && UTSGate.Bool(SoundOption)
-                    && PlayerControl.LocalPlayer != null && PlayerControl.LocalPlayer.PlayerId == vulture.PlayerId) {
+                    && PlayerControl.LocalPlayer != null && PlayerControl.LocalPlayer.PlayerId == vulture.PlayerId
+                    && !StreamPrivate.MuteSound) {
                     SoundEffectsManager.play("vultureEat");
                 }
 

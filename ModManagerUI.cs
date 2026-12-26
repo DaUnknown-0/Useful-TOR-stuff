@@ -430,7 +430,8 @@ namespace UsefulTORStuff
         }
 
         // The updater ignores a trigger while it runs its own re-check (audit 04.10.): wait up to 20 s
-        // for it to start, re-trigger every 2 s, then wait up to 90 s for success (2) or error (3).
+        // for it to start, re-trigger every 2 s, then wait for success (2) or error (3). A slow line may take as long as it
+        // needs: only 90 s without any progress count as failed (the updaters themselves give up after 45 s without data).
         private static IEnumerator WaitForUpdater(ModInfo mod, Action retrigger)
         {
             float startWait = 20f, retryIn = 2f;
@@ -444,11 +445,13 @@ namespace UsefulTORStuff
                 if (retryIn <= 0f) { retryIn = 2f; try { retrigger(); } catch { } }
                 yield return null;
             }
-            float timeout = 90f;
+            float timeout = 90f, last = -1f;
             while (timeout > 0f)
             {
-                try { st = mod.GetUpdateState?.Invoke() ?? 0; } catch { st = 3; }
+                float progress = 0f;
+                try { st = mod.GetUpdateState?.Invoke() ?? 0; progress = mod.GetUpdateProgress?.Invoke() ?? 0f; } catch { st = 3; }
                 if (st == 2 || st == 3) break;
+                if (progress != last) { last = progress; timeout = 90f; }
                 timeout -= Time.deltaTime;
                 yield return null;
             }
@@ -540,40 +543,11 @@ namespace UsefulTORStuff
         // ====================================================================
         // Content: a scroll view with the active tab's rows
         // ====================================================================
-        private const float ScrollbarWidth = 14f;
-
         private void BuildContent(GameObject panel, float top)
         {
-            var scrollView = new GameObject("ScrollView");
-            scrollView.transform.SetParent(panel.transform, false);
-            var svr = VanillaUI.Rect(scrollView, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
-            svr.offsetMin = new Vector2(VanillaUI.FrameW + Inset, VanillaUI.FrameW + 84f);
-            svr.offsetMax = new Vector2(-(VanillaUI.FrameW + Inset), top);
-
-            var scrollRect = scrollView.AddComponent<ScrollRect>();
-            scrollRect.horizontal = false;
-            scrollRect.vertical = true;
-            scrollRect.movementType = ScrollRect.MovementType.Clamped;
-            scrollRect.scrollSensitivity = 35f;
-            scrollRect.inertia = false;
-
-            var viewport = new GameObject("Viewport");
-            viewport.transform.SetParent(scrollView.transform, false);
-            var viewportRect = VanillaUI.Rect(viewport, Vector2.zero, Vector2.one, new Vector2(0, 1));
-            viewportRect.offsetMin = Vector2.zero;
-            viewportRect.offsetMax = new Vector2(-ScrollbarWidth, 0);
-            viewport.AddComponent<RectMask2D>();
-
-            var content = new GameObject("Content");
-            content.transform.SetParent(viewport.transform, false);
-            var contentRect = VanillaUI.Rect(content, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1));
-            contentRect.anchoredPosition = Vector2.zero;
-            contentRect.sizeDelta = Vector2.zero;
-
-            scrollRect.viewport = viewportRect;
-            scrollRect.content = contentRect;
-            scrollRect.verticalScrollbar = CreateScrollbar(scrollView);
-            scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            var scrollRect = VanillaUI.ScrollArea(panel, new Vector2(VanillaUI.FrameW + Inset, VanillaUI.FrameW + 84f),
+                                                  new Vector2(-(VanillaUI.FrameW + Inset), top), out var contentRect);
+            var content = contentRect.gameObject;
 
             float yPos = -4;
             switch (_tab)
@@ -596,32 +570,6 @@ namespace UsefulTORStuff
             }
             contentRect.sizeDelta = new Vector2(0, Mathf.Abs(yPos) + 12);
             scrollRect.verticalNormalizedPosition = 1f;
-        }
-
-        private UnityEngine.UI.Scrollbar CreateScrollbar(GameObject scrollView)
-        {
-            var bar = VanillaUI.Rounded(scrollView, VanillaUI.Field, 5);
-            bar.name = "Scrollbar";
-            var barRect = VanillaUI.Rect(bar, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 1));
-            barRect.sizeDelta = new Vector2(ScrollbarWidth - 4f, 0);
-            barRect.anchoredPosition = Vector2.zero;
-
-            var slidingArea = new GameObject("SlidingArea");
-            slidingArea.transform.SetParent(bar.transform, false);
-            VanillaUI.Stretch(slidingArea);
-
-            var handle = VanillaUI.Rounded(slidingArea, VanillaUI.Frame, 5);
-            handle.name = "Handle";
-            var handleRect = handle.GetComponent<RectTransform>();
-            handleRect.sizeDelta = Vector2.zero;
-            var handleImg = handle.GetComponent<Image>();
-            handleImg.raycastTarget = true;
-
-            var scrollbar = bar.AddComponent<UnityEngine.UI.Scrollbar>();
-            scrollbar.direction = UnityEngine.UI.Scrollbar.Direction.BottomToTop;
-            scrollbar.handleRect = handleRect;
-            scrollbar.targetGraphic = handleImg;
-            return scrollbar;
         }
 
         // ====================================================================

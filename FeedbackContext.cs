@@ -32,10 +32,8 @@ internal static class FeedbackContext
     {
         var ship = ShipStatus.Instance;
         if (ship == null) return LobbyBehaviour.Instance != null ? "lobby" : "menu";
-        try {
-            var atlas = AppDomain.CurrentDomain.GetData("UnknownsAtlas.ActiveMap") as string;
-            if (!string.IsNullOrEmpty(atlas)) return atlas.ToLowerInvariant();
-        } catch { }
+        string atlas = ActiveMap.Key;
+        if (atlas != null) return atlas.ToLowerInvariant();
         string n = (ship.name ?? "").ToLowerInvariant();
         if (n.Contains("submerged")) return "submerged";
         if (n.Contains("dleks")) return "dleks";

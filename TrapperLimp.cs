@@ -284,6 +284,7 @@ namespace UsefulTORStuff {
                     );
                     selfLimpButton.MaxTimer = 0f;
                     selfLimpButton.Timer = -1f;
+                    StreamPrivate.Hide(selfLimpButton.actionButtonGameObject);
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[TrapperLimp] Button creation failed: {e}");
                 }

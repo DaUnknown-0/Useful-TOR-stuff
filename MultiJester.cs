@@ -184,7 +184,7 @@ namespace UsefulTORStuff {
                     }
 
                     Broadcast(chosen);
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[MultiJester] {chosen.Count} extra Jester(s) assigned "
                         + $"(quantity {want}, TOR's Jester is {Jester.jester.Data?.PlayerName}).");
                 } catch (Exception e) {
@@ -241,7 +241,7 @@ namespace UsefulTORStuff {
         private static void Apply(List<byte> ids) {
             extraJesters.Clear();
             extraJesters.AddRange(ids);
-            UsefulTORStuffPlugin.Logger?.LogInfo($"[MultiJester] extra Jesters = [{string.Join(", ", ids)}].");
+            RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[MultiJester] extra Jesters = [{string.Join(", ", ids)}].");
             RefreshLocalIntroRole();
         }
 
@@ -361,7 +361,7 @@ namespace UsefulTORStuff {
 
                 draftJesterPicks++;
                 if (!extraJesters.Contains(playerId)) extraJesters.Add(playerId);
-                UsefulTORStuffPlugin.Logger?.LogInfo(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[MultiJester] draft pick {draftJesterPicks}/{want}: player {playerId} is an extra Jester.");
                 RefreshLocalIntroRole();
                 return false;   // do NOT overwrite Jester.jester
@@ -417,7 +417,7 @@ namespace UsefulTORStuff {
         private static class ErasePatch {
             public static void Postfix(byte playerId) {
                 if (extraJesters.Remove(playerId))
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[MultiJester] extra Jester {playerId} was erased.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[MultiJester] extra Jester {playerId} was erased.");
             }
         }
 
@@ -528,7 +528,7 @@ namespace UsefulTORStuff {
                     && Lawyer.target.PlayerId == exiled.PlayerId && Lawyer.lawyer.Data != null && !Lawyer.lawyer.Data.IsDead) return;
 
                 Jester.triggerJesterWin = true;
-                UsefulTORStuffPlugin.Logger?.LogInfo(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[MultiJester] extra Jester {exiled.Data?.PlayerName} was exiled - Jester win.");
             } catch (Exception e) {
                 UsefulTORStuffPlugin.Logger?.LogError($"[MultiJester] exile handling failed: {e}");

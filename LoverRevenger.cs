@@ -362,7 +362,7 @@ namespace UsefulTORStuff {
         private static void LogBlock(string team) {
             if (revenger == null || blockLoggedFor == revenger.PlayerId) return;
             blockLoggedFor = revenger.PlayerId;
-            UsefulTORStuffPlugin.Logger?.LogInfo($"[LoverRevenger] {team} parity win held back: Revenger {revenger.Data?.PlayerName} is alive.");
+            RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[LoverRevenger] {team} parity win held back: Revenger {revenger.Data?.PlayerName} is alive.");
         }
 
         public static bool JackalWinBlockPrefix(ref bool __result) {
@@ -482,7 +482,7 @@ namespace UsefulTORStuff {
             try { RPCProcedure.uncheckedExilePlayer(p.PlayerId); }
             finally { AppDomain.CurrentDomain.SetData(NonWitchExileKey, null); }
             OverrideLoverSuicide(p);
-            UsefulTORStuffPlugin.Logger?.LogInfo($"[LoverRevenger] {p.Data.PlayerName} dies at the meeting end (exiled, no body).");
+            RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[LoverRevenger] {p.Data.PlayerName} dies at the meeting end (exiled, no body).");
         }
 
         // Perform an unchecked murder on every client (local call + RPC), like the Sheriff.
@@ -583,7 +583,7 @@ namespace UsefulTORStuff {
             // could not even show whether the roll succeeded, whether IsKiller() misclassified the
             // player, or whether EnsureRevengerButton ran. This one line makes every future occurrence
             // provable from the log instead of guessed at.
-            UsefulTORStuffPlugin.Logger?.LogInfo(
+            RoundLog.Info(UsefulTORStuffPlugin.Logger,
                 $"[LoverRevenger] ApplyDecision lover={lover?.Data?.PlayerName ?? loverId.ToString()} "
                 + $"becomeRevenger={becomeRevenger} killerId={revKillerId} mode={mode} "
                 + $"isKiller={(lover != null && IsKiller(lover))} isLocal={lover == PlayerControl.LocalPlayer}");
@@ -594,7 +594,7 @@ namespace UsefulTORStuff {
                 // suppressed here (a patch that silently stopped running on this client). Left alone
                 // he stays a ghost here and an alive Revenger on the host, whose parity block then
                 // holds back the Jackal/Impostor win (playtest 2026-10-02). Tell the host.
-                UsefulTORStuffPlugin.Logger?.LogWarning(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[LoverRevenger] desync: {lover.Data.PlayerName} is already dead on this client - reporting to the host.");
                 try {
                     var w = BeginRpc(SubDesync);
@@ -917,7 +917,7 @@ namespace UsefulTORStuff {
                         pendingArmed = true;
                         pendingLover = __state.partner;
                         pendingKillerId = __state.killerId;
-                        UsefulTORStuffPlugin.Logger?.LogInfo($"[LoverRevenger] Delayed Lover death armed (partner {__state.partner.Data?.PlayerName}, killer id {__state.killerId}).");
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[LoverRevenger] Delayed Lover death armed (partner {__state.partner.Data?.PlayerName}, killer id {__state.killerId}).");
                     }
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[LoverRevenger] suppress postfix failed: {e}");
@@ -971,7 +971,7 @@ namespace UsefulTORStuff {
                         pendingArmed = true;
                         pendingLover = __state.partner;
                         pendingKillerId = __state.killerId;
-                        UsefulTORStuffPlugin.Logger?.LogInfo($"[LoverRevenger] Delayed Lover death armed via guess (partner {__state.partner.Data?.PlayerName}, guesser id {__state.killerId}).");
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[LoverRevenger] Delayed Lover death armed via guess (partner {__state.partner.Data?.PlayerName}, guesser id {__state.killerId}).");
                     }
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[LoverRevenger] guesserShoot postfix failed: {e}");
@@ -1013,7 +1013,7 @@ namespace UsefulTORStuff {
                     if (pendingLover == null || pendingLover.Data == null
                         || pendingLover.Data.IsDead || pendingLover.Data.Disconnected) {
                         // Surviving Lover already gone -> nothing to decide.
-                        UsefulTORStuffPlugin.Logger?.LogInfo(
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger,
                             $"[LoverRevenger] OnMeetingEnd: pending decision for {pendingLover?.Data?.PlayerName} dropped (lover already dead/disconnected/gone).");
                         pendingArmed = false; pendingLover = null;
                     } else {
@@ -1031,7 +1031,7 @@ namespace UsefulTORStuff {
                             || pendingKillerId == pendingLover.PlayerId;
                         bool become = active && !killerGone && rnd.Next(1, 101) <= sel * 10;
                         byte mode = (byte)(RevengerMode != null ? UTSGate.Sel(RevengerMode) : 0);
-                        UsefulTORStuffPlugin.Logger?.LogInfo(
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger,
                             $"[LoverRevenger] OnMeetingEnd: resolving pending decision for {pendingLover.Data?.PlayerName} "
                             + $"(active={active}, chance selection={sel}, killerId={pendingKillerId}, killerGone={killerGone}) -> becomeRevenger={become}");
                         decisionAt = Time.time;
@@ -1125,6 +1125,7 @@ namespace UsefulTORStuff {
                 );
                 revengerButton.MaxTimer = RevengerCooldown != null ? UTSGate.Num(RevengerCooldown) : 30f;
                 revengerButton.Timer = revengerButton.MaxTimer;
+                StreamPrivate.Hide(revengerButton.actionButtonGameObject);
             } catch (Exception e) {
                 UsefulTORStuffPlugin.Logger?.LogError($"[LoverRevenger] button creation failed: {e}");
             }

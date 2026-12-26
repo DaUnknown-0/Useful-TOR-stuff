@@ -86,8 +86,10 @@ namespace UsefulTORStuff {
                 "process; the trend before an OutOfMemory crash is the only evidence there is.");
             memoryWarnMb = config.Bind("CrashDiagnostics", "MemoryWarnMB", 1500,
                 "Private bytes above which every memory log line becomes a warning.");
-            breakdown = config.Bind("CrashDiagnostics", "MemoryBreakdown", true,
-                "On every scene change (and whenever private bytes grew by BreakdownGrowthMB since the " +
+            // A new key with default OFF (A20): the old "MemoryBreakdown" was on for everybody and walked every loaded
+            // object in the middle of a round; a renamed key makes the new default reach existing installs too.
+            breakdown = config.Bind("CrashDiagnostics", "LogMemoryBreakdown", false,
+                "Only for hunting a crash, a pass can be felt as a hitch. On every scene change (and whenever private bytes grew by BreakdownGrowthMB since the " +
                 "last one) log Unity's own memory counters and the largest textures, audio clips and " +
                 "meshes by name, so a memory jump can be attributed to whatever loaded it.");
             breakdownGrowthMb = config.Bind("CrashDiagnostics", "BreakdownGrowthMB", 200,

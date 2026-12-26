@@ -435,7 +435,7 @@ namespace UsefulTORStuff {
                         counts[vote] = counts.TryGetValue(vote, out var c) ? c + 1 : 1;
                     }
 
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[TiebreakerMultiple][DIAG] tiebreakers={tiebreakers.Count}, tiedCandidates={potentialExiled.Count}, " +
                         $"skipIsTie={skipIsTie}, votes=[{string.Join(", ", counts.Select(kv => kv.Key + ":" + kv.Value))}].");
 
@@ -451,7 +451,7 @@ namespace UsefulTORStuff {
                                 PlayerControl.LocalPlayer.NetId, setTiebreakRpcId, SendOption.Reliable, -1);
                             AmongUsClient.Instance.FinishRpcImmediately(writer);
                             RPCProcedure.setTiebreak();
-                            UsefulTORStuffPlugin.Logger?.LogInfo($"[TiebreakerMultiple][DIAG] majority winner={winner} → exiled.");
+                            RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[TiebreakerMultiple][DIAG] majority winner={winner} → exiled.");
                         } else if (winners.Count == 1 && winners[0] == SkipVote) {
                             // Skip has the Tiebreaker majority → no one is exiled, stays a tie.
                             UsefulTORStuffPlugin.Logger?.LogInfo("[TiebreakerMultiple][DIAG] tiebreaker majority for Skip → stays tie.");

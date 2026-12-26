@@ -379,7 +379,7 @@ namespace UsefulTORStuff {
         private static async Task Download(List<string> sources, CancellationToken token) {
             string dir = Folder;
             Directory.CreateDirectory(dir);
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+            using var http = new HttpClient();   // the manifests only, 5 s each
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"UsefulTORStuff/{UsefulTORStuffPlugin.PluginVersion}");
             var stamps = ReadStamps(dir);
             var wanted = new List<Remote>();
@@ -418,42 +418,24 @@ namespace UsefulTORStuff {
             foreach (var r in missing) total += r.Size;
             Interlocked.Exchange(ref bytesTotal, total);
             Log($"downloading {missing.Count} film files ({total / 1048576.0:F1} MB)");
+            long before = 0;
             foreach (var r in missing) {
                 token.ThrowIfCancellationRequested();
-                string path = Path.Combine(dir, r.Name), part = path + ".part";
-                try {
-                    await Fetch(http, r.Url, part, r.Size, r.Sha, token, n => Interlocked.Add(ref bytesDone, n));
-                    if (File.Exists(path)) File.Delete(path);
-                    File.Move(part, path);
-                    stamps[r.Name] = r.Sha;
-                    WriteStamps(dir, stamps);
-                    Interlocked.Increment(ref changes);
-                } catch {
-                    try { if (File.Exists(part)) File.Delete(part); } catch { }
-                    throw;
-                }
+                await Fetch(r.Url, Path.Combine(dir, r.Name), r.Size, r.Sha, token, n => Interlocked.Exchange(ref bytesDone, before + n));
+                before += r.Size;
+                stamps[r.Name] = r.Sha;
+                WriteStamps(dir, stamps);
+                Interlocked.Increment(ref changes);
             }
             Log("film downloaded");
         }
 
-        /// <summary>One file to disk, checked against size and SHA-256 (also used by TrailerFilm). Throws when it does not match.</summary>
-        internal static async Task Fetch(HttpClient http, string url, string target, long size, string sha256, CancellationToken token, Action<int> onBytes) {
-            using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
-            resp.EnsureSuccessStatusCode();
-            using var input = await resp.Content.ReadAsStreamAsync(token);
-            using var output = File.Create(target);
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buf = new byte[1 << 16];
-            long got = 0;
-            int n;
-            while ((n = await input.ReadAsync(buf, 0, buf.Length, token)) > 0) {
-                await output.WriteAsync(buf, 0, n, token);
-                hash.AppendData(buf, 0, n);
-                got += n;
-                onBytes(n);
-            }
-            string sha = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-            if (got != size || sha != sha256) throw new InvalidDataException($"{Path.GetFileName(target)}: size {got} / checksum do not match");
+        /// <summary>One film file to its place, checked against size and SHA-256 (also used by TrailerFilm). However long it takes:
+        /// only a connection that delivers nothing any more ends it (FileDownload). Throws when it did not work.</summary>
+        internal static async Task Fetch(string url, string path, long size, string sha256, CancellationToken token, Action<long> progress) {
+            string error = await FileDownload.ToFile(url, path, size, sha256, $"UsefulTORStuff/{UsefulTORStuffPlugin.PluginVersion}", progress, token);
+            token.ThrowIfCancellationRequested();
+            if (error != null) throw new IOException($"{Path.GetFileName(path)}: {error}");
         }
 
         internal static string HashOf(string path) {

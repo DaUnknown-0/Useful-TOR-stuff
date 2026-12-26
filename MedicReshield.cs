@@ -199,7 +199,7 @@ namespace UsefulTORStuff {
                 ResetPatch.Postfix();
                 everyoneHasMod = UsefulVersionHandshake.EveryoneHasMod();
                 if (!everyoneHasMod && Option != null && UTSGate.Bool(Option))
-                    FeedbackToast.Show("Medic-Reshield inaktiv: Nicht alle Spieler haben dieselbe UTS-Version.");
+                    FeedbackToast.Show(UTSLocalization.Tr("uts.medicreshield.inactive"));
             }
         }
 
@@ -247,6 +247,7 @@ namespace UsefulTORStuff {
                     );
                     unshieldButton.MaxTimer = 0f;
                     unshieldButton.Timer = -1f;
+                    StreamPrivate.Hide(unshieldButton.actionButtonGameObject);
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[MedicReshield] Button creation failed: {e}");
                 }

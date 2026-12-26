@@ -169,6 +169,7 @@ namespace UsefulTORStuff {
                     // enabled and Update() won't decrement it.
                     cancelButton.MaxTimer = 0f;
                     cancelButton.Timer = -1f;
+                    StreamPrivate.Hide(cancelButton.actionButtonGameObject);
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[BomberCancel] Button creation failed: {e}");
                 }

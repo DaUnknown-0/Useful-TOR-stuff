@@ -130,8 +130,8 @@ namespace UsefulTORStuff {
                 if (tag == null) continue;
                 Fast.SetActive(tag.gameObject, isNew || isBody);
                 // written on change only: every assignment to .text makes TextMeshPro build its mesh again
-                if (isBody) { Fast.SetText(tag, "BODY"); Fast.SetColor(tag, BodyColor); }
-                else if (isNew) { Fast.SetText(tag, "NEW"); Fast.SetColor(tag, NewColor); }
+                if (isBody) { Fast.SetText(tag, UTSLocalization.Tr("uts.freshdeaths.body")); Fast.SetColor(tag, BodyColor); }
+                else if (isNew) { Fast.SetText(tag, UTSLocalization.Tr("uts.freshdeaths.new")); Fast.SetColor(tag, NewColor); }
             }
             DrawLine(hud, on);
         }
@@ -162,8 +162,8 @@ namespace UsefulTORStuff {
 
         internal static string LineText() {
             int n = fresh.Count;
-            string what = n == 0 ? "nobody died" : n == 1 ? "<color=#FF9E33>1</color> died" : $"<color=#FF9E33>{n}</color> died";
-            return firstMeeting ? $"First meeting: {what} this round" : $"Since the last meeting: {what}";
+            string key = firstMeeting ? "uts.freshdeaths.first" : "uts.freshdeaths.since";
+            return n == 0 ? UTSLocalization.Tr(key + "_none") : UTSLocalization.Tr(key, $"<color=#FF9E33>{n}</color>");
         }
 
         internal static bool LineShown => Enabled != null && Enabled.Value;
@@ -252,7 +252,7 @@ namespace UsefulTORStuff {
             yield return new WaitForSeconds(12f);
             if (!Fast.MeetingUp) { Log("diag: FAIL no meeting"); Log("diag: all done"); yield break; }
             string t1 = TagText(d[0].PlayerId), t2 = TagText(d[1].PlayerId), t3 = TagText(d[2].PlayerId), tm = TagText(lp.PlayerId);
-            Log(t1 == "NEW" && t2 == "BODY" && t3 == "" && tm == ""
+            Log(t1 == UTSLocalization.Tr("uts.freshdeaths.new") && t2 == UTSLocalization.Tr("uts.freshdeaths.body") && t3 == "" && tm == ""
                 ? "diag: OK meeting 1: NEW on the other dead, BODY on the reported one, nothing on the living"
                 : $"diag: FAIL meeting 1 tags '{t1}' '{t2}' '{t3}' '{tm}'");
             string l1 = line != null && Fast.ActiveInHierarchy(line.gameObject) ? line.text : "";

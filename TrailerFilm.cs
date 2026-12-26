@@ -216,7 +216,7 @@ namespace UsefulTORStuff {
         private static async Task<string> Fetch(string dir, CancellationToken token) {
             Directory.CreateDirectory(dir);
             string manifestPath = Path.Combine(dir, ManifestFile);
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+            using var http = new HttpClient();   // the manifest only, 6 s
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"UsefulTORStuff/{UsefulTORStuffPlugin.PluginVersion}");
             string json;
             try {
@@ -234,15 +234,12 @@ namespace UsefulTORStuff {
             long size = f.GetProperty("size").GetInt64();
             if (Path.GetFileName(name) != name || !name.StartsWith("trailer-") || !name.EndsWith(".mp4") || !IntroFilm.Allowed(url))
                 throw new InvalidDataException($"manifest entry {name} refused");
-            string path = Path.Combine(dir, name), part = path + ".part";
+            string path = Path.Combine(dir, name);
             var fi = new FileInfo(path);
             if (!fi.Exists || fi.Length != size || IntroFilm.HashOf(path) != sha) {
                 Interlocked.Exchange(ref bytesTotal, size);
                 Log($"loading {name} ({size / 1048576.0:F1} MB)");
-                try { await IntroFilm.Fetch(http, url, part, size, sha, token, n => Interlocked.Add(ref bytesDone, n)); }
-                catch { try { File.Delete(part); } catch { } throw; }
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(part, path);
+                await IntroFilm.Fetch(url, path, size, sha, token, n => Interlocked.Exchange(ref bytesDone, n));
             }
             File.WriteAllText(manifestPath, json);
             foreach (var old in Directory.GetFiles(dir, "trailer-*")) if (Path.GetFileName(old) != name) try { File.Delete(old); } catch { }

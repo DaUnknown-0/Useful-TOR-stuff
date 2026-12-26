@@ -25,7 +25,7 @@
  *   Pinned     entries with a PinnedVersion (Submerged 2025.1.30) are only offered when the host runs
  *              exactly that version, and only when their RequiresGuid (Reactor) is loaded locally.
  *
- * Version comparison always goes through UsefulTORStuffUpdater.SemCompare, the one place that defines
+ * Version comparison always goes through ReleaseFeed.Compare, the one place that defines
  * the order of the tags: a test version vX.Y.Z.W follows its stable vX.Y.Z (1.4.11 < 1.4.11.1 < 1.4.12).
  * Until 2026-09-25 it ranked the stable above its test versions, so a host on 1.4.11.1 counted as a
  * downgrade for a guest on 1.4.11.
@@ -81,7 +81,6 @@ namespace UsefulTORStuff {
             InvalidateCache();
         }
 
-        public static bool WasFetched(byte catalogId) => fetched.Contains(catalogId);
         public static bool AnythingFetched => fetched.Count > 0;
 
         public static void InvalidateCache() { cacheValid = false; }
@@ -163,7 +162,7 @@ namespace UsefulTORStuff {
                     // see, so the only honest suggestion is "switch it back on".
                     row.Action = SyncAction.Enable;
                 } else {
-                    int diff = UsefulTORStuffUpdater.SemCompare(hostEntry.Version, localRow.Version);
+                    int diff = ReleaseFeed.Compare(hostEntry.Version, localRow.Version);
                     if (diff > 0) row.Action = SyncAction.Upgrade;
                     else if (diff < 0) row.Action = SyncAction.Downgrade;
                     else row.Action = SyncAction.None;

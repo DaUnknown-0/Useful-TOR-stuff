@@ -617,6 +617,7 @@ public static class SnitchLogic
         text.transform.localScale = Vector3.one * 0.75f;
         text.transform.localPosition += new Vector3(0f, 1.8f, -69f);
         text.gameObject.SetActive(true);
+        StreamPrivate.Hide(text.gameObject);
         return text;
     }
 
@@ -995,6 +996,7 @@ public static class SnitchLogic
                         var herePoint = UnityEngine.Object.Instantiate(__instance.HerePoint, __instance.HerePoint.transform.parent, true);
                         herePoint.transform.localPosition = v;
                         herePoint.enabled = true;
+                        StreamPrivate.Hide(herePoint.gameObject);
 
                         int colorId = player.CurrentOutfit.ColorId;
                         player.CurrentOutfit.ColorId = 6;

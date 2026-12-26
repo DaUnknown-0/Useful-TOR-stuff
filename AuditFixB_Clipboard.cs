@@ -12,16 +12,23 @@ namespace UsefulTORStuff {
     internal static class AuditFixB_Clipboard {
         private static bool CanImport => AmongUsClient.Instance == null || AmongUsClient.Instance.AmHost;
 
-        private static List<(CustomOption Option, int Selection)> Validate(byte[] bytes) {
+        /// A value this version does not have (a code from another mod version) leaves only its own option
+        /// alone, listed in skipped for the message. A broken format still throws before anything changes.
+        private static List<(CustomOption Option, int Selection)> Validate(byte[] bytes, List<CustomOption> skipped) {
             var known = CustomOption.options.Where(o => o != null).ToDictionary(o => o.id);
             var result = new List<(CustomOption, int)>();
             foreach (var row in AuditFixB_OptionCodec.Decode(bytes)) {
                 if (!known.TryGetValue(row.Id, out var option)) continue;
-                if (row.Selection >= (option.selections?.Length ?? 0))
-                    throw new InvalidDataException($"Auswahl außerhalb des Bereichs: Option {row.Id}");
+                if (row.Selection >= (option.selections?.Length ?? 0)) { skipped.Add(option); continue; }
                 result.Add((option, row.Selection));
             }
             return result;
+        }
+
+        private static void Report(int applied, List<CustomOption> skipped) {
+            foreach (var option in skipped)
+                UsefulTORStuffPlugin.Logger?.LogWarning($"[Clipboard] Auswahl außerhalb des Bereichs, Option {option.id} ausgelassen.");
+            try { SettingsPasteNote.Show(applied, skipped); } catch (Exception ex) { Log(ex); }
         }
 
         private static void Refresh(CustomOption option) {
@@ -30,7 +37,7 @@ namespace UsefulTORStuff {
             if (widget.ValueText != null) widget.ValueText.text = option.selections[option.selection].ToString();
         }
 
-        private static void Apply(List<(CustomOption Option, int Selection)> rows) {
+        internal static void Apply(List<(CustomOption Option, int Selection)> rows) {
             var config = TheOtherRolesPlugin.Instance.Config;
             // Bindings vor der Übernahme vorbereiten. Ein unbekannter Eintrag erzeugt keine Config.
             var staged = rows.Select(row => (row.Option, row.Selection,
@@ -75,8 +82,13 @@ namespace UsefulTORStuff {
             public static bool Prefix(byte[] inputValues, ref int __result) {
                 __result = 0;
                 if (!CanImport) return false;
-                try { Apply(Validate(inputValues)); __result = 2; }
-                catch (Exception ex) { Log(ex); }
+                try {
+                    var skipped = new List<CustomOption>();
+                    var rows = Validate(inputValues, skipped);
+                    Apply(rows);
+                    Report(rows.Count, skipped);
+                    __result = 2;
+                } catch (Exception ex) { Log(ex); }
                 return false;
             }
         }
@@ -115,7 +127,8 @@ namespace UsefulTORStuff {
                     byte[] bytes = Convert.FromBase64String(encoded);
                     if (marked && !AuditFixB_OptionCodec.Extended(bytes))
                         throw new InvalidDataException("Ungültige Formatkennung");
-                    var rows = Validate(bytes);
+                    var skipped = new List<CustomOption>();
+                    var rows = Validate(bytes, skipped);
                     IGameOptions vanilla = null;
                     bool compatibleVanilla = version >= new Version(4, 6, 0) && parts[2].Length > 0;
                     if (compatibleVanilla) {
@@ -134,8 +147,13 @@ namespace UsefulTORStuff {
                         GameManager.Instance.LogicOptions.SyncOptions();
                     }
                     CustomOption.ShareOptionSelections();
-                    __result = 2 + (vanilla != null ? 1 : 0);
-                } catch (Exception ex) { Log(ex); }
+                    Report(rows.Count, skipped);
+                    // 3 = green button, 2 = yellow: something was left out
+                    __result = vanilla != null && skipped.Count == 0 ? 3 : 2;
+                } catch (Exception ex) {
+                    Log(ex);
+                    try { SettingsPasteNote.Refused(); } catch (Exception e) { Log(e); }
+                }
                 return false;
             }
         }

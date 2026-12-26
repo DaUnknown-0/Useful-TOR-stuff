@@ -444,7 +444,7 @@ namespace UsefulTORStuff {
                 // answers whether the zone lookup found the actual spawn room on this map.
                 var parts = new List<string>();
                 foreach (var kv in roomLog) parts.Add($"{kv.Value}x {kv.Key}");
-                UsefulTORStuffPlugin.Logger?.LogInfo(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[AntiStartKill] round start: {ids.Count} player(s) protected in the spawn area "
                     + $"({string.Join(", ", parts)}).");
 
@@ -553,7 +553,7 @@ namespace UsefulTORStuff {
                 if (left != null)
                     foreach (var (id, cause) in left) {
                         SendLeft(id);
-                        UsefulTORStuffPlugin.Logger?.LogInfo(
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger,
                             $"[AntiStartKill] player {id} left the spawn area ({cause}) - no longer "
                             + $"protected ({protectedIds.Count} remaining).");
                     }
@@ -625,7 +625,7 @@ namespace UsefulTORStuff {
                     if (protectedIds.Count == 0 || __instance == null || target == null) return true;
                     if (!protectedIds.Contains(__instance.PlayerId)
                         && !protectedIds.Contains(target.PlayerId)) return true;
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[AntiStartKill] blocked a vanilla kill on {target.Data?.PlayerName} (spawn protection).");
                     return false;
                 } catch { return true; }
@@ -669,7 +669,7 @@ namespace UsefulTORStuff {
                     __result = MurderAttemptResult.SuppressKill;
                     // Logged so a WORKING block is visible in the playtest log - its absence on the
                     // killer's log then proves the kill never reached a patched client (old build).
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[AntiStartKill] blocked a role kill on {target.Data?.PlayerName} (spawn protection).");
                 } catch { }
             }
@@ -690,7 +690,7 @@ namespace UsefulTORStuff {
                     var jackal = Jackal.jackal;
                     if ((jackal == null || !protectedIds.Contains(jackal.PlayerId))
                         && !protectedIds.Contains(targetId)) return true;
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         "[AntiStartKill] blocked a sidekick creation (spawn protection).");
                     return false;
                 } catch { return true; }

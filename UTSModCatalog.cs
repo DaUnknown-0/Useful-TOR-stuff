@@ -56,6 +56,8 @@ namespace UsefulTORStuff {
         public readonly bool External;
         // Only this exact version may be synced (host must run it, download must be it). Null = any.
         public readonly Version PinnedVersion;
+        // Short tag behind this mod's options in the settings list and the search ("UC"); null: it has none.
+        public readonly string OptionTag;
         // Plugin that must already be loaded locally before this mod is offered (Submerged needs
         // Reactor; a DLL that cannot load would only cost the guest a restart for nothing).
         public readonly string RequiresGuid;
@@ -64,22 +66,17 @@ namespace UsefulTORStuff {
                             string owner, string repo, string assetName,
                             string shortName = null, bool hostOnly = false, bool boardGated = false,
                             bool external = false, Version pinnedVersion = null, string requiresGuid = null,
-                            bool localOnly = false) {
+                            bool localOnly = false, string optionTag = null) {
             Id = id; Guid = guid; DisplayName = displayName;
             RepositoryOwner = owner; RepositoryName = repo; AssetName = assetName;
             ShortName = shortName ?? displayName; HostOnly = hostOnly; LocalOnly = localOnly; BoardGated = boardGated;
             External = external; PinnedVersion = pinnedVersion; RequiresGuid = requiresGuid;
+            OptionTag = optionTag;
         }
 
         // True when a version may be synced for this entry (always, unless the entry is pinned).
         public bool AllowsVersion(Version v) =>
-            PinnedVersion == null || (v != null && UsefulTORStuffUpdater.SemCompare(v, PinnedVersion) == 0);
-
-        // Built from the compiled-in coordinates, never from anything received.
-        // per_page=100: the default 30 releases were too few with all the test builds, the host's
-        // exact version fell out of the list (audit 04.10.).
-        public string ReleasesApiUrl =>
-            $"https://api.github.com/repos/{RepositoryOwner}/{RepositoryName}/releases?per_page=100";
+            PinnedVersion == null || (v != null && ReleaseFeed.Compare(v, PinnedVersion) == 0);
 
         // The download target. Deliberately NOT the GitHub asset's own name field: the file name
         // belongs to the catalog, so a compromised/odd release cannot steer where we write.
@@ -116,11 +113,11 @@ namespace UsefulTORStuff {
         // --- The table. APPEND ONLY. See the header. ---
         private static readonly CatalogEntry[] entries = {
             new CatalogEntry(1, UsefulTORStuffPlugin.PluginGuid, UsefulTORStuffPlugin.PluginName,
-                             "DaUnknown-0", "Useful-TOR-stuff", "UsefulTORStuff.dll", "Forgotten Fixes"),
+                             "DaUnknown-0", "Useful-TOR-stuff", "UsefulTORStuff.dll", "Forgotten Fixes", optionTag: "FF"),
             new CatalogEntry(2, "com.tormod.chancemodifier", "TOR - Unknown Chaos",
-                             "DaUnknown-0", "TOR-Chance", "TOR-ChanceModifier.dll", "Chaos"),
+                             "DaUnknown-0", "TOR-Chance", "TOR-ChanceModifier.dll", "Chaos", optionTag: "Chance"),
             new CatalogEntry(3, "com.tormod.unknownscollection", "Unknown's Collection",
-                             "DaUnknown-0", "UnknownsCollection", "UnknownsCollection.dll", "Unknown's"),
+                             "DaUnknown-0", "UnknownsCollection", "UnknownsCollection.dll", "Collection", optionTag: "UC"),
             new CatalogEntry(4, "com.trackerteam.hostfix", "TOR - Host Tools",
                              "DaUnknown-0", "TOR-Host-Fix", "HostFixPlugin.dll", "Host Tools", hostOnly: true),
             // Pulled from distribution for a few hours on 2026-08-29 while its memory was under
@@ -129,7 +126,7 @@ namespace UsefulTORStuff {
             // 714 MB). The OutOfMemoryException that had implicated it came from a failing
             // SortingLayer.layers interop call, not from a full heap; that call is gone.
             new CatalogEntry(5, "com.tormod.nightfall", "Nightfall",
-                             "DaUnknown-0", "Nightfall", "Nightfall.dll", "Nightfall"),
+                             "DaUnknown-0", "Nightfall", "Nightfall.dll", "Nightfall", optionTag: "NF"),
             new CatalogEntry(6, "com.daunknown0.atlas", "Unknown's Atlas",
                              "DaUnknown-0", "UnknownsAtlas", "UnknownsAtlas.dll", "Atlas", boardGated: true),
             // The Submerged map (SubmergedAmongUs/Submerged, added 2026-09-24). Pinned to v2025.1.30, the
@@ -142,7 +139,7 @@ namespace UsefulTORStuff {
                              external: true, pinnedVersion: new Version(2025, 1, 30), requiresGuid: "gg.reactor.api"),
             // Add-on for Unknown's Collection (added 2026-10-05).
             new CatalogEntry(8, "com.daunknown.unknownshalloween", "Unknown's Halloween",
-                             "DaUnknown-0", "UnknownsHalloween", "UnknownsHalloween.dll", "Halloween"),
+                             "DaUnknown-0", "UnknownsHalloween", "UnknownsHalloween.dll", "Halloween", optionTag: "HW"),
             // Stream protection (added 2026-11-17). Purely local: the camera sees Crewmate, a capture-excluded
             // overlay shows the streamer the real HUD. No RPCs, so it never affects other players.
             new CatalogEntry(9, "com.daunknown.smokescreen", "Unknown's Smokescreen",
@@ -150,12 +147,11 @@ namespace UsefulTORStuff {
                              localOnly: true),
             // Winter add-on for Unknown's Collection (added 2026-12-09, public since that day).
             new CatalogEntry(10, "com.daunknown.unknownscoldcase", "Unknown's Cold Case",
-                             "DaUnknown-0", "UnknownsColdCase", "UnknownsColdCase.dll", "Cold Case"),
+                             "DaUnknown-0", "UnknownsColdCase", "UnknownsColdCase.dll", "Cold Case", optionTag: "CC"),
         };
 
-        // Reserved: "a mod outside this catalog". Counted in the inventory so the local player can
+        // Id 0 is reserved: "a mod outside this catalog". Counted in the inventory so the local player can
         // see THAT the host runs something else, never named and never offered for download.
-        public const byte UnknownId = 0;
 
         public static IReadOnlyList<CatalogEntry> Entries => entries;
 
@@ -325,13 +321,10 @@ namespace UsefulTORStuff {
         // ---- download URL validation (rule V5) ----
 
         // A release asset URL is only accepted when it is https AND lives on a GitHub host AND -
-        // for github.com itself - points into THIS catalog entry's own release download path. The
+        // for github.com itself - points into this repository's own release download path. (For TOR's own updater; all others
+        // build the URL themselves, see ReleaseFeed.DownloadUrl.) The
         // check parses the URL instead of doing StartsWith on a string, so neither
         // "https://github.com.evil.tld/..." nor "https://evil.tld/?x=https://github.com/..." passes.
-        public static bool IsTrustedAssetUrl(CatalogEntry entry, string url) =>
-            entry != null && IsTrustedAssetUrl(entry.RepositoryOwner, entry.RepositoryName, url);
-
-        /// <summary>Same check for a repository given by name (the self-updater).</summary>
         public static bool IsTrustedAssetUrl(string owner, string repo, string url) {
             if (string.IsNullOrEmpty(owner) || string.IsNullOrEmpty(repo) || string.IsNullOrEmpty(url)) return false;
             Uri uri;

@@ -344,6 +344,7 @@ namespace UsefulTORStuff {
                 mr.sortingLayerName = sr.sortingLayerName;
                 mr.sortingOrder = sr.sortingOrder + 1;
             }
+            StreamPrivate.Hide(go);
             return go;
         }
 
@@ -543,6 +544,7 @@ namespace UsefulTORStuff {
                     );
                     logButton.Timer = 0f;
                     logButton.MaxTimer = 0f;
+                    StreamPrivate.Hide(logButton.actionButtonGameObject);
                 } catch (Exception e) {
                     UsefulTORStuffPlugin.Logger?.LogError($"[TrapperExtras] log button failed: {e}");
                 }

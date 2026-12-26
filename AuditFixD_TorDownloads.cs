@@ -94,8 +94,8 @@ namespace UsefulTORStuff {
                 __result = Guard(Download(__instance, release, state), () => {
                     Busy.SetValue(__instance, false);
                     if (state.Popup != null) state.Popup.TextAreaTMP.text = state.Success
-                        ? "TOR wurde aktualisiert. Bitte das Spiel neu starten."
-                        : "TOR-Update fehlgeschlagen. Die bisherige DLL bleibt erhalten. Erneut versuchen oder manuell aktualisieren.";
+                        ? UTSLocalization.Tr("uts.torupdate.done")
+                        : UTSLocalization.Tr("uts.torupdate.failed");
                     if (state.Button != null) state.Button.SetActive(true);
                 });
                 return false;
@@ -107,7 +107,7 @@ namespace UsefulTORStuff {
             if (TwitchManager.Instance != null && TwitchManager.Instance.TwitchPopup != null) {
                 state.Popup = UnityEngine.Object.Instantiate(TwitchManager.Instance.TwitchPopup);
                 state.Popup.Show();
-                state.Popup.TextAreaTMP.text = "TOR-Update wird heruntergeladen ...";
+                state.Popup.TextAreaTMP.text = UTSLocalization.Tr("uts.torupdate.loading");
                 state.Button = state.Popup.transform.GetChild(2).gameObject;
                 state.Button.SetActive(false);
             }
@@ -122,12 +122,12 @@ namespace UsefulTORStuff {
                 if (request.isNetworkError || request.isHttpError) yield break;
                 bytes = request.downloadHandler.data;
             }
-            if (!UnknownsNet.IsPluginImage(bytes) || (asset.Size > 0 && bytes.Length != asset.Size)) yield break;
+            if (bytes == null || (asset.Size > 0 && bytes.Length != asset.Size)) yield break;   // everything else checks Install
             string path = typeof(ModUpdater).Assembly.Location;
             string root = Path.GetFullPath(BepInEx.Paths.PluginPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (string.IsNullOrEmpty(path) || !Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase))
                 path = Path.Combine(BepInEx.Paths.PluginPath, "TheOtherRoles.dll");
-            var persist = AuditFixD_PluginInstall.Install(path, bytes, release.Version);
+            var persist = AuditFixD_PluginInstall.Install(path, bytes, "TheOtherRoles", release.Version);
             while (!persist.IsCompleted) yield return null;
             if (!persist.IsCompletedSuccessfully) throw persist.Exception?.GetBaseException() ?? new IOException("DLL konnte nicht geschrieben werden.");
             state.Success = true;

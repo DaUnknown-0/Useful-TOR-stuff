@@ -167,13 +167,13 @@ namespace UsefulTORStuff {
             try {
                 if (isSheriff) {
                     if (caught.Add(actor.PlayerId))
-                        UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] caught {actor.Data?.PlayerName}: {why}.");
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[SheriffHardProof] caught {actor.Data?.PlayerName}: {why}.");
                 } else if (reported.Add(actor.PlayerId) && UTSRpc.CanSend) {
                     var w = UTSRpc.Begin(RpcId);
                     w.Write(SubLoverSaw);
                     w.Write(actor.PlayerId);
                     AmongUsClient.Instance.FinishRpcImmediately(w);
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] told the Sheriff: {actor.Data?.PlayerName}, {why}.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[SheriffHardProof] told the Sheriff: {actor.Data?.PlayerName}, {why}.");
                 }
             } catch { }
         }
@@ -264,7 +264,7 @@ namespace UsefulTORStuff {
                 // only the shooter's own Lover may vouch, never for the shooter himself
                 if (PartnerOf(lp)?.PlayerId != lover.PlayerId || offender == lp.PlayerId) return;
                 if (caught.Add(offender))
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] the Lover {lover.Data?.PlayerName} saw proof against player {offender}.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[SheriffHardProof] the Lover {lover.Data?.PlayerName} saw proof against player {offender}.");
             } catch { }
         }
 
@@ -292,7 +292,7 @@ namespace UsefulTORStuff {
             string line = $"{(role == RoleThief ? "Thief" : "Sheriff")} {shooter?.Data?.PlayerName ?? "?"} → {target?.Data?.PlayerName ?? "?"} ({secs} s)";
             refusedLog.Add(line);
             logPending = true;
-            UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] host log: {line}");
+            RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[SheriffHardProof] host log: {line}");
         }
 
         /// <summary>Host, back in the lobby: the refused shots of the last round as chat lines only he sees.</summary>
@@ -531,7 +531,7 @@ namespace UsefulTORStuff {
                     n++; only = p;
                 }
                 bombSuspect = n == 1 ? only.PlayerId : byte.MaxValue;
-                UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] the bomb reached the Sheriff with {n} player(s) in reach" +
+                RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[SheriffHardProof] the bomb reached the Sheriff with {n} player(s) in reach" +
                     (n == 1 ? $": {only.Data?.PlayerName} is the suspect." : ", nobody to blame."));
             } catch { }
         }
@@ -602,7 +602,7 @@ namespace UsefulTORStuff {
                     var hud = Fast.Hud;
                     if (hud != null && hud.Chat != null)
                         hud.Chat.AddChat(lp, UTSLocalization.Tr("uts.sheriffproof.refused"));
-                    UsefulTORStuffPlugin.Logger?.LogInfo($"[SheriffHardProof] refused the {(role == RoleThief ? "Thief" : "Sheriff")}'s shot on {target.Data?.PlayerName}: no hard proof seen before the first meeting.");
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger, $"[SheriffHardProof] refused the {(role == RoleThief ? "Thief" : "Sheriff")}'s shot on {target.Data?.PlayerName}: no hard proof seen before the first meeting.");
                     ReportRefusal(lp, target, role);
                     return false;
                 } catch { return true; }

@@ -513,6 +513,7 @@ namespace UsefulTORStuff {
                 txt.color = Color.white;
                 var mr = go.GetComponent<MeshRenderer>();
                 if (mr != null) { mr.sortingLayerID = icon.sortingLayerID; mr.sortingOrder = icon.sortingOrder + 1; }
+                StreamPrivate.Hide(go);
                 cdText[key] = label = txt;
                 lastShownSecs.Remove(key); // freshly (re)built label, force the first text push below
             }

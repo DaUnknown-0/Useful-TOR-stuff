@@ -460,7 +460,7 @@ namespace UsefulTORStuff {
             foreach (var (id, m) in list) lastsUntil[id] = Mathf.Clamp(m, 1, DeathTimeHistory.MaxForcedMeetings);
             var longer = list.Where(x => x.Meetings > 1).ToList();
             if (longer.Count > 0)
-                UsefulTORStuffPlugin.Logger?.LogInfo(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[EarlyDeathShield] longer shields: {string.Join(", ", longer.Select(x => $"{x.Id} until meeting {x.Meetings}"))}.");
         }
 
@@ -554,7 +554,7 @@ namespace UsefulTORStuff {
                 var ids = list.Select(x => x.Id).ToList();
 
                 // Always logged: the proof the decision ran, and the numbers behind it.
-                UsefulTORStuffPlugin.Logger?.LogInfo(
+                RoundLog.Info(UsefulTORStuffPlugin.Logger,
                     $"[EarlyDeathShield] round start: {ev.Rows.Count(r => r.Qualified)} qualified player(s)"
                     + (ev.HasAverage ? $", lobby average {ev.LobbyMean * 100f:F0}% survived, limit {ev.ThresholdPercent}%" : ", no average yet")
                     + $", {ids.Count} to shield"
@@ -637,7 +637,7 @@ namespace UsefulTORStuff {
                     if (shielded.Count == 0 || target == null) return true;
                     if (AntiStartKill.ShieldFreeMode()) return true;
                     if (!shielded.Contains(target.PlayerId)) return true;
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[EarlyDeathShield] blocked a vanilla kill on {target.Data?.PlayerName} (shielded).");
                     return false;
                 } catch { return true; }
@@ -664,7 +664,7 @@ namespace UsefulTORStuff {
                         && __result != MurderAttemptResult.DelayVampireKill) return;
 
                     __result = MurderAttemptResult.SuppressKill;
-                    UsefulTORStuffPlugin.Logger?.LogInfo(
+                    RoundLog.Info(UsefulTORStuffPlugin.Logger,
                         $"[EarlyDeathShield] blocked a role kill on {target.Data?.PlayerName} (shielded).");
                 } catch { }
             }

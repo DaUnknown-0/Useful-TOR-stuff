@@ -55,7 +55,7 @@ namespace UsefulTORStuff {
                     __instance.currentTarget = null;
                     if (Time.realtimeSinceStartup - lastLogAt >= 2f) {
                         lastLogAt = Time.realtimeSinceStartup;
-                        UsefulTORStuffPlugin.Logger?.LogInfo(
+                        RoundLog.Info(UsefulTORStuffPlugin.Logger,
                             $"[ShieldKillButtonGuard] kill on {target.Data?.PlayerName} refused at the kill button ({(shield ? "UTS shield" : "young extra Mini")}).");
                     }
                 } catch (Exception e) {

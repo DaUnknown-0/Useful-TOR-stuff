@@ -123,6 +123,13 @@ internal static class FeedbackText
         "wald" => "Forest Station",
         "park" => "Moonlight Carnival",
         "train" => "Polaris Express",
+        "amberhive" => "Amberhive",
+        "villa" => "Hollowmere Manor",
+        "graveyard" => "Ravenhollow Cemetery",
+        "wintermanor" => "Hollowmere Manor: Winter",
+        "polarwinter" => "Polaris Express: Christmas Eve",
+        "glacier" => "Glacier Lodge",
+        "krampusmarket" => "Krampus Market",
         _ => OtherMapName(key),
     };
 

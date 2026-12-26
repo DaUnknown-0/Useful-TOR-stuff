@@ -51,7 +51,7 @@ public class UsefulTORStuffPlugin : BasePlugin
 {
     public const string PluginGuid = "com.tormod.usefultorstuff";
     public const string PluginName = "TOR - Forgotten Fixes";
-    public const string PluginVersion = "1.8.1.4";
+    public const string PluginVersion = "1.9.0";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
 
     // Module byte for the mod-presence handshake (see UsefulVersionHandshake). Since the RPC
@@ -257,6 +257,9 @@ public class UsefulTORStuffPlugin : BasePlugin
         // Sheriff hard-proof rule: the Lover's report (module byte 227).
         SheriffHardProof.RegisterRpc();
 
+        // Download progress of the guests, for the host's lobby line (module byte 225).
+        DownloadLine.RegisterRpc();
+
         // Early-death shield receiver (module byte 239). Same pattern.
         EarlyDeathShield.RegisterRpc();
 
@@ -286,6 +289,7 @@ public class UsefulTORStuffPlugin : BasePlugin
         // Not an option and not host-synced, so it sits inside the capture bracket without being gated by it.
         UnknownHat.TryPatch(harmony);
         FeelingCuteHat.Init();
+        UTSAssets.WarmCues();
 
         // Custom pets in the pet tab (Bit for the author, more from the online list), TOR's custom-hat scheme.
         UTSPets.Init();
@@ -623,6 +627,8 @@ public class UsefulTORStuffPlugin : BasePlugin
         } catch (Exception ex) {
             Logger.LogError($"Failed to register {PluginName}: {ex}");
         }
+
+        AuditFixA_RpcBoundary.WarnUncheckedModules();   // after every module has registered
 
         Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
     }

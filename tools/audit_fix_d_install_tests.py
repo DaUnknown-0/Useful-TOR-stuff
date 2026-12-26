@@ -51,9 +51,6 @@ namespace UsefulTORStuff {
     public static class UTSRestart { public static void Mark() { } }
     public class CatalogEntry { public bool External; public string TargetPath; }
     public static class UTSModCatalog { public static CatalogEntry ByGuid(string guid) => null; }
-    public static class UnknownsNet {
-        public static bool IsPluginImage(byte[] bytes) => bytes != null && bytes.Length > 2 && bytes[0] == 'M' && bytes[1] == 'Z';
-    }
 }
 '''
 
@@ -87,37 +84,38 @@ class Program {
         byte[] oldBytes = File.ReadAllBytes(Assembly.GetExecutingAssembly().Location);
         byte[] newBytes = oldBytes.Concat(new byte[] { 10, 20, 30 }).ToArray();
         File.WriteAllBytes(target, oldBytes);
-        File.WriteAllText(target + ".old", "fremde Sicherung");
+        File.WriteAllText(target + ".old", "Sicherung des vorigen Updates");
         string queue = Path.Combine(Paths.ConfigPath, "UTSPendingDelete.txt");
         string config = Path.Combine(Paths.ConfigPath, "reinstalled.cfg");
         string other = Path.Combine(Paths.ConfigPath, "other.cfg");
         long stamp = DateTime.UtcNow.AddMinutes(-10).Ticks;
         File.WriteAllLines(queue, new[] { config + "\t" + target + "\t" + stamp, other + "\tother.dll\t" + stamp });
-        await AuditFixD_PluginInstall.Install(target, newBytes, new Version(2, 0));
+        await AuditFixD_PluginInstall.Install(target, newBytes, "Tests", new Version(2, 0));
         Check(File.ReadAllBytes(target).SequenceEqual(newBytes), "vollständige DLL atomar ersetzt");
-        string[] backups = Directory.GetFiles(Paths.PluginPath, "Renamed.dll.uts-*.old");
-        Check(backups.Length == 1 && File.ReadAllBytes(backups[0]).SequenceEqual(oldBytes), "bisherige DLL als eigene Rückfallsicherung erhalten");
-        Check(File.ReadAllText(target + ".old") == "fremde Sicherung", "fremde .old-Datei nicht gelöscht");
+        string[] backups = Directory.GetFiles(Paths.PluginPath, "Renamed.dll*.old");
+        Check(backups.Length == 1 && File.ReadAllBytes(backups[0]).SequenceEqual(oldBytes), "bisherige DLL als einzige Rückfallsicherung erhalten");
         Check(File.ReadAllLines(queue).Length == 1 && File.ReadAllText(queue).StartsWith(other), "Neuinstallation entfernt nur eigene Löschaufträge");
 
-        await Task.WhenAll(Enumerable.Range(0, 16).Select(i => AuditFixD_PluginInstall.Install(target, i % 2 == 0 ? oldBytes : newBytes, new Version(3, i))));
+        await Task.WhenAll(Enumerable.Range(0, 16).Select(i => AuditFixD_PluginInstall.Install(target, i % 2 == 0 ? oldBytes : newBytes, "Tests", new Version(3, i))));
         byte[] final = File.ReadAllBytes(target);
         Check(final.SequenceEqual(oldBytes) || final.SequenceEqual(newBytes), "16 parallele Installationen hinterlassen eine vollständige DLL");
-        Check(Directory.GetFiles(Paths.PluginPath, "Renamed.dll.uts-*.old").Length == 1, "genau die jüngste Rückfallsicherung bleibt");
+        Check(Directory.GetFiles(Paths.PluginPath, "Renamed.dll*.old").Length == 1, "genau die jüngste Rückfallsicherung bleibt");
         Check(Directory.GetFiles(Paths.PluginPath, "*.part").Length == 0, "keine temporären DLL-Reste nach Erfolg");
 
         using (var held = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read)) {
-            await Fails(AuditFixD_PluginInstall.Install(target, newBytes));
+            await Fails(AuditFixD_PluginInstall.Install(target, newBytes, "Tests", new Version(4, 0)));
             Check(File.ReadAllBytes(target).SequenceEqual(final), "gesperrtes Ziel behält seine vollständige DLL");
         }
-        Check(Directory.GetFiles(Paths.PluginPath, "Renamed.dll.uts-*.old").Length == 1, "Schreibfehler verliert bestehende Sicherung nicht");
-        await Fails(AuditFixD_PluginInstall.Install(target, new byte[] { (byte)'M', (byte)'Z', 1, 2 }));
-        Check(File.ReadAllBytes(target).SequenceEqual(final), "beschädigtes PE ersetzt keine Installation");
+        Check(Directory.GetFiles(Paths.PluginPath, "Renamed.dll*.old").Length == 1, "Schreibfehler verliert bestehende Sicherung nicht");
+        await Fails(AuditFixD_PluginInstall.Install(target, new byte[] { (byte)'M', (byte)'Z', 1, 2 }, "Tests", new Version(4, 0)));
+        await Fails(AuditFixD_PluginInstall.Install(target, newBytes.Take(newBytes.Length / 2).ToArray(), "Tests", new Version(4, 0)));
+        await Fails(AuditFixD_PluginInstall.Install(target, newBytes, "OtherMod", new Version(4, 0)));
+        Check(File.ReadAllBytes(target).SequenceEqual(final), "beschädigte, halbe oder fremde DLL ersetzt keine Installation");
         Check(Directory.GetFiles(Paths.PluginPath, "*.part").Length == 0, "temporäre Dateien auch nach Fehlern beseitigt");
-        await AuditFixD_PluginInstall.Install(target, newBytes, new Version(9, 1));
+        await AuditFixD_PluginInstall.Install(target, newBytes, "Tests", new Version(9, 1));
         Check(AuditFixD_PluginInstall.PreparedVersion(target, new Version(1, 0)) == new Version(9, 1), "vorbereitete Version ersetzt laufendes Inventar beim Vergleich");
         string fresh = Path.Combine(Paths.PluginPath, "Fresh.dll");
-        await AuditFixD_PluginInstall.Install(fresh, oldBytes);
+        await AuditFixD_PluginInstall.Install(fresh, oldBytes, "Tests", new Version(1, 0));
         Check(File.ReadAllBytes(fresh).SequenceEqual(oldBytes), "Erstinstallation ohne vorhandene DLL");
 
         string ownerA = Path.Combine(Paths.PluginPath, "A.dll");
@@ -151,7 +149,7 @@ with tempfile.TemporaryDirectory(prefix="uts_audit_D_") as directory:
     tmp = Path(directory).resolve()
     # TemporaryDirectory besitzt nur dieses frisch erzeugte Verzeichnis und räumt es danach auf.
     assert tmp.parent == Path(tempfile.gettempdir()).resolve()
-    sources = [ROOT / "AuditFixD_PluginInstall.cs", ROOT / "ModManagerDelete.cs"]
+    sources = [ROOT / name for name in ("AuditFixD_PluginInstall.cs", "ModManagerDelete.cs", "PluginDownload.cs", "ReleaseFeed.cs", "FileDownload.cs")]
     links = "".join(f'<Compile Include="{escape(str(source))}" />' for source in sources)
     (tmp / "Tests.csproj").write_text(
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
