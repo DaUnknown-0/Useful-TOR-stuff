@@ -205,6 +205,7 @@ Trickster **avatar mixup**, and the **Lover Revenger** awakening sting. Assets l
   button "Rust Test Version" below "Test Versions" switches with the next start, and the same button leads back. It
   needs test versions to be on and the 32-bit game, checks every file, and brings the original mods back by itself if a
   start fails. Rust versions never arrive as a normal update. Everybody in a lobby needs exactly the same one.
+  Source code and releases of the Rust versions: [FF-rust](https://github.com/DaUnknown-0/FF-rust).
 - **Combined lobby Mod-Check** — when the Chance mod is also installed, the lobby shows a single
   per-player version overview (green ok / red mismatch / gray missing) that this mod renders,
   instead of two separate warning lists. TOR - Hostfix is excluded by design (host-only). Host-side
