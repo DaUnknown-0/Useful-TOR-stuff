@@ -6,7 +6,7 @@
  *
  * Katalog: ein eigener SkinData (skin_Feeling_Cute_Overalls) wird an HatManager.allSkins angehängt, sobald der
  * HatManager gefragt wird. Er ist für alle Spieler mit Forgotten Fixes bekannt, damit sie ihn am Träger sehen. Im
- * Skin-Tab erscheint er nur für a player und den Mod-Autor (Sperrlogik in UnknownHat.cs) und erst, wenn das
+ * Skin-Tab erscheint er nur für den Spieler, für den er gemacht ist, und den Mod-Autor (Sperrlogik in UnknownHat.cs) und erst, wenn das
  * Bildpaket geladen ist. Seine ViewDataRef und PreviewData sind die des leeren Skins: jeder Vanilla-Ladepfad, der
  * ihn doch erreicht, lädt nur "kein Skin".
  *

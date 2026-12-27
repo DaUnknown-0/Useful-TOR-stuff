@@ -152,7 +152,7 @@ namespace UsefulTORStuff {
             if (e.TryGetProperty("cols", out var cols)) d.Cols = Math.Clamp(cols.GetInt32(), 1, 64);
             d.Idle = Ints(e, "idle");
             d.Walk = Ints(e, "walk");
-            d.Pet = Ints(e, "pet");                   // 06.11. (Feedback a player: "animation for cuddling, similar to cat"); older versions ignore it
+            d.Pet = Ints(e, "pet");                   // 06.11. (feedback: "animation for cuddling, similar to cat"); older versions ignore it
             if (e.TryGetProperty("fps", out var fps)) d.Fps = Mathf.Clamp(fps.GetSingle(), 1f, 60f);
             if (e.TryGetProperty("petFps", out var pfps)) d.PetFps = Mathf.Clamp(pfps.GetSingle(), 1f, 60f);
             if (e.TryGetProperty("height", out var h)) d.Height = Mathf.Clamp(h.GetSingle(), 0.1f, 3f);

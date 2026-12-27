@@ -73,7 +73,7 @@ namespace UsefulTORStuff {
         }
 
         private static Regex Pattern(IEnumerable<string> names) {
-            // whole words only: "Al" must not fire inside "Modern" or "demo"
+            // whole words only: "Al" must not fire inside "Also" or "goal"
             string alt = string.Join("|", names.OrderByDescending(n => n.Length).Select(Regex.Escape));
             return new Regex($@"(?<![\p{{L}}\p{{N}}_])(?:{alt})(?![\p{{L}}\p{{N}}_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }

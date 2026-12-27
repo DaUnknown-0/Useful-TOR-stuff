@@ -33,7 +33,7 @@ internal static class FeedbackButton
         bool show = false;
         try {
             // the HUD is up when the settings gear OR the map button shows: as a ghost the gear stayed hidden until the map
-            // had been opened once, and with it the bug button (a player 2026-11-06); in the lobby only the gear shows
+            // had been opened once, and with it the bug button (feedback 2026-11-06); in the lobby only the gear shows
             show = Fast.MeUp && !FeedbackPanel.IsOpen && !Fast.MeetingUp && !Fast.ExileUp
                    && (Up(hud.SettingsButton) || MapButtonUp(hud));
         } catch { }
