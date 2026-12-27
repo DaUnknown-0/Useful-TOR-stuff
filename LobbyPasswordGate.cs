@@ -71,7 +71,7 @@ namespace UsefulTORStuff
         internal const string AppKeyUnlocked = "LobbyPasswordGate.Unlocked";
         internal const string AppKeyTrusted  = "LobbyPasswordGate.Trusted";
 
-        // Letterbox for OTHER mods to hand in a password (another tool's local web page uses it, so
+        // Letterbox for OTHER mods to hand in a password (a host's own local web page uses it, so
         // the host can type into a real text field instead of into the frozen lobby - the gate blocks
         // the mouse and eats the keyboard, which is exactly when a second screen is handy).
         // Same AppDomain-only contract as the two keys above: no assembly reference either way.

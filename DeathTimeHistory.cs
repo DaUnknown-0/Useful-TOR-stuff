@@ -33,7 +33,7 @@
  * The FIRST entry is the actual death, so that one decides.
  *
  * GameHistory is read in an OnGameEnd PREFIX: TOR's own OnGameEnd postfix ends with
- * resetVariables(), which replaces the list (see project notes).
+ * resetVariables(), which replaces the list.
  * Its timestamps are DateTime.UtcNow, so this file keeps its own clock in UtcNow as well.
  *
  * WHO RECORDS

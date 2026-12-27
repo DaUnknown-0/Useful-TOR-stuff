@@ -33,7 +33,7 @@ namespace UsefulTORStuff {
         internal static readonly Queue<string> Ring = new Queue<string>();
         internal static readonly Queue<(string Source, string Text)> Pending = new Queue<(string, string)>();
         private const int RingSize = 150;
-        private static bool selfTest, selfTestDone;   // between LocalTest's first "[SelfTest]" line and its "boot checks:" summary
+        private static bool selfTest, selfTestDone;   // between the self-test's first "[SelfTest]" line and its "boot checks:" summary
 
         // the game's and the loaders' own sources: their errors are not ours to report
         private static readonly HashSet<string> Foreign = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
@@ -48,7 +48,7 @@ namespace UsefulTORStuff {
         // source, so the generic "Unknowns" prefix (every other Unknown's mod) comes last
         private static readonly string[] ModNames = {
             "TheOtherRoles", "UsefulTORStuff", "UnknownsCollection", "HostFixPlugin", "UnknownsAtlas", "Nightfall", "ChanceMod",
-            "TOR_ChanceModifier", "LocalTool", "LocalExport", "LocalSwitch", "UnknownsFeedback", "Unknowns",
+            "TOR_ChanceModifier", "UnknownsFeedback", "Unknowns",
         };
 
         public LogLevel LogLevelFilter => LogLevel.All;
@@ -61,7 +61,7 @@ namespace UsefulTORStuff {
                 lock (Gate) {
                     Ring.Enqueue($"[{e.Level,-7}:{source,10}] {text}");
                     while (Ring.Count > RingSize) Ring.Dequeue();
-                    // LocalTest's boot checks send deliberately broken RPCs and throw probes on purpose; their
+                    // the self-test's boot checks send deliberately broken RPCs and throw probes on purpose; their
                     // caught errors are expected (2026-11-13: the card popped up with "+17 more" during a test)
                     if (text.IndexOf("[SelfTest]", StringComparison.Ordinal) >= 0) {
                         // the window opens at the first line and closes for good at the summary; the lines that
@@ -70,13 +70,14 @@ namespace UsefulTORStuff {
                         else if (!selfTestDone) selfTest = true;
                         return;
                     }
-                    if (selfTest || text.IndexOf("LocalTest probe", StringComparison.Ordinal) >= 0) return;
+                    if (selfTest || text.IndexOf("SelfTest probe", StringComparison.Ordinal) >= 0) return;
                     if ((e.Level & (LogLevel.Error | LogLevel.Fatal)) == 0) return;
                     if (source == ErrorToast.OwnSource || Foreign.Contains(source)) return;
                     if (UnitySources.Contains(source)) {
                         if (text.IndexOf("Exception", StringComparison.Ordinal) < 0) return;
-                        if (!ModNames.Any(m => text.IndexOf(m, StringComparison.Ordinal) >= 0)) return;
-                        source = ModNames.First(m => text.IndexOf(m, StringComparison.Ordinal) >= 0);
+                        string mod = LocalTools.NamespaceIn(text) ?? ModNames.FirstOrDefault(m => text.IndexOf(m, StringComparison.Ordinal) >= 0);
+                        if (mod == null) return;
+                        source = mod;
                     }
                     if (Pending.Count < 20) Pending.Enqueue((source, text));
                 }

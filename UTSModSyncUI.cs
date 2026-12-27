@@ -5,7 +5,7 @@
  * UTSModSyncUI - the lobby tile and the mod sync panel.
  *
  * Built as a screen-space UGUI canvas from VanillaUI (lobby-pane card, EDIT-style buttons, the game's
- * corner tile). The world-space HudManager overlay pattern from UCHelpMenu/LocalToolUI is
+ * corner tile). The world-space HudManager overlay pattern from UCHelpMenu is
  * deliberately NOT used here: the lobby camera runs an orthographic size the world-space fit would
  * have to special case. A canvas simply works in every scene.
  *

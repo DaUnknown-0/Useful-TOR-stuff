@@ -59,7 +59,7 @@
  *  TOR-M7) EndGamePatch's GameOverReason >= 10 masking. Confirmed real, but it only rewrites the
  *      RPC-facing EndGameResult; TOR's own OnGameEndPatch.gameOverReason keeps the true value, which
  *      is what every one of this mod family's own reason checks already reads (documented at
- *      Export-Snapshot and Sheriff-Parity-Win in memory). Already listed as a known interop
+ *      SheriffParityWin.cs). Already listed as a known interop
  *      boundary in the audit itself (Audits\TOR-AUDIT-2026-08-23.md p.4); nothing to add.
  *  TOR-M12) Buttons.cs createButtonsPostfix's bare catch {} plus retry produces duplicate buttons on
  *      partial failure. Confirmed real and already the documented root cause behind TorAuditFixes'

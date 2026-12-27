@@ -240,7 +240,7 @@ namespace UsefulTORStuff {
             return !PhysicsHelpers.AnythingBetween(eye, pos, Constants.ShadowMask, false);
         }
 
-        // Every read sits inside the try: a short or empty payload must not escape to the dispatcher (LocalTest wire check).
+        // Every read sits inside the try: a short or empty payload must not escape to the dispatcher (wire check).
         private static void HandleModuleRpc(Hazel.MessageReader reader) {
             try {
                 byte sub = reader.ReadByte();

@@ -11,8 +11,8 @@
  * chat, the settings cog or the map opened through any of our menus. Now for every mod:
  *
  *   ModalRegistry   one list of open menu roots, shared by all mods through the AppDomain (no mod depends on
- *                   another): every blocking VanillaUI canvas is in it, the other mods add their menus (UC's and
- *                   another tool's world-space panels too). A root counts while it is alive, active and its canvas
+ *                   another): every blocking VanillaUI canvas is in it, the other mods add their menus (UC's
+ *                   world-space panels too). A root counts while it is alive, active and its canvas
  *                   enabled (a hidden canvas must never block invisibly).
  *   the guard       while one is open: PassiveButton clicks (cog, chat, map, use, report, EDIT...), the vanilla hotkeys
  *                   (KeyboardJoystick.HandleHud) and TOR's ability buttons (CustomButton.onClickEvent) are swallowed,

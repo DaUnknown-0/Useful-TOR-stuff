@@ -7,7 +7,7 @@
  *
  * Sequence: main menu -> Mod Manager, one shot per tab -> freeplay on The Skeld -> lobby menu,
  * newcomer shield, early-death shield (host panel and viewer), session statistics, draft music, mod sync panel,
- * password gate, kill feed, then UC's help panel and another tool's F7 panel through reflection.
+ * password gate, kill feed, then UC's help panel and the panel of every other mod that offers one, through reflection.
  * Shots land in <game>/UTSShots/gallery_NN_<name>.png; "[UIGallery] done" in the log ends the run.
  *
  * Freeplay has no GameStartManager, so while the gallery runs LobbyScreen.Exists and the menu
@@ -203,9 +203,10 @@ namespace UsefulTORStuff {
                 yield return new WaitForSeconds(1.5f); yield return Shot("uc_help");
                 Invoke("UnknownsCollection.UCHelpMenu, UnknownsCollection", "DiagToggle");
             }
-            if (Invoke("LocalTool.LocalToolUI, LocalTool", "DiagToggle")) {
-                yield return new WaitForSeconds(1.5f); yield return Shot("local_tool");
-                Invoke("LocalTool.LocalToolUI, LocalTool", "DiagToggle");
+            foreach (var panel in LocalTools.Panels()) {
+                if (!Invoke(panel, "DiagToggle")) continue;
+                yield return new WaitForSeconds(1.5f); yield return Shot("tool_panel");
+                Invoke(panel, "DiagToggle");
             }
             // UC's colour grant: player list, hex entry, the question the target sees
             try { AppDomain.CurrentDomain.SetData("UTS.UIGallery.Active", true); } catch { }

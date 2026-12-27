@@ -277,20 +277,16 @@ namespace UsefulTORStuff {
         //  - the base install everybody has anyway (TOR, Reactor, BepInEx itself), and
         //  - our own local tooling, which is deliberately not distributed and therefore can never
         //    appear in any catalog. Counting those made the lobby button permanent for anyone whose
-        //    host runs local tools, because the number could never reach zero.
+        //    host runs such a tool, because the number could never reach zero.
         private static bool IsNeverSyncable(string guid) {
             switch (guid) {
                 case "me.eisbison.theotherroles":       // TOR itself
                 case "gg.reactor.api":
-                case "com.example.localtool":   // another tool (host tooling)
-                case "com.example.localexport":           // local export
-                case "com.example.localswitch":           // Bypass test mod
-                case "com.tormod.debugunlock":
-                case "com.example.localtext":
                 case FastStartPlugin.Guid:              // part of the Forgotten Fixes DLL, not a mod of its own
                     return true;
             }
-            return guid.StartsWith("com.bepinex", StringComparison.OrdinalIgnoreCase)
+            return LocalTools.IsPlugin(guid)
+                || guid.StartsWith("com.bepinex", StringComparison.OrdinalIgnoreCase)
                 || guid.StartsWith("gg.reactor", StringComparison.OrdinalIgnoreCase)
                 // Mini.RegionInstall ships with practically every modded install and has nothing to
                 // do with the round; whatever exact id it uses, it is not something to offer.
