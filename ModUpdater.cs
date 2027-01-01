@@ -16,6 +16,8 @@
  * How to add it to a mod: _rework/durchgang-20261226/bau/UPD/SHARED_UPDATER.md. Belongs together with ReleaseFeed.cs (which
  * release), PluginDownload.cs (checks and swap) and FileDownload.cs (the download itself).
  *
+ * This C# version is the last one: one of the mods also brings all of them to the Rust version (RustMove.cs).
+ *
  * With the Mod Manager on, the mod shows nothing itself, the manager does. With it off: a button in the main menu, the
  * release notes as an announcement, and the game's own popup with the progress. Nothing is ever shown outside the main menu.
  */
@@ -68,6 +70,7 @@ namespace UsefulTORStuff
         public Func<UpdaterText, object[], string> Translate { get; set; }   // null = English
         public Func<string> TargetPath { get; set; }                         // null = the DLL this code was loaded from
         public Action<string, Version> Installed { get; set; }               // path and version of the new DLL
+        public Action<RustMove.Answer> RustTold { get; set; }                // the Rust version is ready or did not start; null = the game's popup, English
     }
 
     internal sealed class UpdaterCore
@@ -95,6 +98,7 @@ namespace UsefulTORStuff
             string dll = TargetPath();
             Task.Run(() => PluginDownload.CleanUp(dll));
             Check();
+            if (RustMove.Claim()) host.StartCoroutine(CoRust());
             SceneManager.add_sceneLoaded((Action<Scene, LoadSceneMode>)((scene, _) => { if (scene.name == "MainMenu") Offer(); }));
         }
 
@@ -154,6 +158,25 @@ namespace UsefulTORStuff
             checking = false;
             // on a slow line the main menu is there before the answer
             if (SceneManager.GetActiveScene().name == "MainMenu") Offer();
+        }
+
+        // ---- the Rust version (RustMove.cs) ----
+
+        private IEnumerator CoRust()
+        {
+            var task = RustMove.Prepare(userAgent, m => setup.Log?.LogInfo("[Rust] " + m));
+            while (!task.IsCompleted) yield return null;
+            var answer = task.Result;
+            if (answer.What != RustMove.Outcome.Ready && answer.What != RustMove.Outcome.Failed) yield break;   // everything else: quietly again at the next start
+            while (SceneManager.GetActiveScene().name != "MainMenu" || TwitchManager.Instance == null) yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(1f);
+            if (setup.RustTold != null) { setup.RustTold(answer); yield break; }
+            var popup = OpenPopup();
+            if (popup == null) yield break;
+            popup.TextAreaTMP.text = answer.What == RustMove.Outcome.Ready
+                ? "Our mods now run in Rust.\nPlease restart the game.\nYour settings stay."
+                : "The Rust version did not start properly.\nThe original mods are active again.\nThe next version is tried by itself.";
+            popup.transform.GetChild(2).gameObject.SetActive(true);
         }
 
         // ---- install ----

@@ -51,7 +51,7 @@ public class UsefulTORStuffPlugin : BasePlugin
 {
     public const string PluginGuid = "com.tormod.usefultorstuff";
     public const string PluginName = "TOR - Forgotten Fixes";
-    public const string PluginVersion = "1.10.0";
+    public const string PluginVersion = "1.10.1";
     public static readonly System.Version Version = System.Version.Parse(PluginVersion);
 
     // Module byte for the mod-presence handshake (see UsefulVersionHandshake). Since the RPC
@@ -107,6 +107,7 @@ public class UsefulTORStuffPlugin : BasePlugin
 
     public override void Load()
     {
+        RustMove.Reserve();   // the change to Rust: this mod says it in every language
         Logger = Log;
         ErrorToast.Install(Config);   // log listener first, so errors during the load are kept too
         RestartShortcuts.SkipCloudSaveAlways = Config.Bind("Startup", "Skip Login Cloud Save", true,

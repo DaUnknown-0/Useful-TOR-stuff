@@ -1,11 +1,12 @@
 name: Build & Release
 
-# Pushe einen Tag wie "v1.0.0", um automatisch zu bauen und ein Release
-# mit der UsefulTORStuff.dll als Asset zu erstellen.
+# Von Hand mit der Nummer starten: baut die DLL und legt sie in einen Entwurf. Der Tag entsteht erst beim Freischalten.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'vX.Y.Z'
+        required: true
 
 permissions:
   contents: write
@@ -13,6 +14,7 @@ permissions:
 # TOR-Version, gegen die gebaut wird. Muss zu der API passen, die der Mod nutzt
 # (CustomOption.Create, Sheriff-/CheckEndCriteriaPatch-Statics usw.).
 env:
+  TAG: ${{ inputs.tag }}
   TOR_VERSION: '4.8.0'
 
 jobs:
@@ -30,10 +32,10 @@ jobs:
       - name: Version aus Tag ermitteln
         id: version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           # vX.Y.Z (stable) oder vX.Y.Z.W (Testversion, W = Testversionsnummer).
           if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
-            echo "::error::Tag '$GITHUB_REF_NAME' ist keine gueltige Version (erwartet vX.Y.Z oder vX.Y.Z.W)."
+            echo "::error::Tag '$TAG' ist keine gueltige Version (erwartet vX.Y.Z oder vX.Y.Z.W)."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -67,7 +69,7 @@ jobs:
           # 4-stellige Tags (vX.Y.Z.W) sind Testversionen -> als GitHub-Prerelease markieren, damit
           # "latest" auf dem stabilen vX.Y.Z bleibt.
           PRERELEASE=""
-          if echo "${GITHUB_REF_NAME#v}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then PRERELEASE="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" "$DLL" "$DLL.sha256" \
-            --title "$GITHUB_REF_NAME" --generate-notes $PRERELEASE \
-          || gh release upload "$GITHUB_REF_NAME" "$DLL" "$DLL.sha256" --clobber
+          if echo "${TAG#v}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then PRERELEASE="--prerelease"; fi
+          gh release create "$TAG" "$DLL" "$DLL.sha256" \
+            --title "$TAG" --draft --target "$GITHUB_SHA" --notes "Draft of $TAG" $PRERELEASE \
+          || gh release upload "$TAG" "$DLL" "$DLL.sha256" --clobber

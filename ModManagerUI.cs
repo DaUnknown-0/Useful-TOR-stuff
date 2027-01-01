@@ -78,7 +78,6 @@ namespace UsefulTORStuff
         private TMPro.TextMeshProUGUI _headerSummaryText;
         private TMPro.TextMeshProUGUI _testVersionToggleText;
         private GameObject _rustToggle;
-        private TMPro.TextMeshProUGUI _rustToggleText;
         private bool _rustLooking;
         private GameObject _testVersionToggle;
         private GameObject _confirmOverlay;
@@ -327,12 +326,11 @@ namespace UsefulTORStuff
             _headerSummaryText = VanillaUI.Label(panel, _summary, 15, VanillaUI.Warn, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1),
                 new Vector2(-246, y - 50), new Vector2(-2 * (VanillaUI.FrameW + Inset) - 492, 40), TMPro.TextAlignmentOptions.Center);
 
-            // below the test versions, which it depends on
-            _rustToggle = VanillaUI.Button(panel, "", new Vector2(-VanillaUI.FrameW - Inset, y - 50), new Vector2(230, 40), VanillaUI.Grey,
-                OnRustToggle, out _rustToggleText, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1));
-            UpdateRustToggle();
-            string failed = RustSwitch.TakeFailure();
-            if (failed != "") SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_failed", failed), VanillaUI.Bad);
+            // only there when the Rust version did not start: the player may try it again, a newer one is tried by itself
+            _rustToggle = VanillaUI.Button(panel, UTSLocalization.Tr("uts.modmanagerui.rust_off"), new Vector2(-VanillaUI.FrameW - Inset, y - 50), new Vector2(230, 40), VanillaUI.Grey,
+                OnRust, out _, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1));
+            _rustToggle.SetActive(RustMove.GaveUp);
+            if (!RustMove.Possible) SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_bits"), VanillaUI.Muted);
 
             // appears once something waits for the next start (downloads, switched mods, modpacks)
             _restartButton = VanillaUI.Button(panel, UTSLocalization.Tr("uts.modmanagerui.restart_now"),
@@ -390,8 +388,6 @@ namespace UsefulTORStuff
                 if (UsefulTORStuffPlugin.ShowTestVersionsConfig != null)
                     UsefulTORStuffPlugin.ShowTestVersionsConfig.Value = nv;
                 UpdateTestVersionToggleText();
-                if (!nv && RustSwitch.On) SwitchRust(false);   // Rust is a test version too
-                UpdateRustToggle();
                 if (affected > 0) this.StartCoroutine(CoSwitchChannel(stableChannel));
             });
         }
@@ -405,48 +401,28 @@ namespace UsefulTORStuff
         }
 
         // ====================================================================
-        // Rust test version (RustSwitch)
+        // The Rust version once more, after a start that failed (RustMove)
         // ====================================================================
-        private void UpdateRustToggle()
+        private void OnRust()
         {
-            if (_rustToggleText == null) return;
-            bool on = RustSwitch.On, usable = RustSwitch.Blocked == null;
-            VanillaUI.SetText(_rustToggleText, UTSLocalization.Tr(on ? "uts.modmanagerui.rust_on" : "uts.modmanagerui.rust_off"));
-            VanillaUI.Recolor(_rustToggle, on ? VanillaUI.Green : usable ? VanillaUI.Grey : VanillaUI.Field);
-            _rustToggleText.alpha = usable ? 1f : 0.45f;
+            if (!_updateAllRunning && !_rustLooking) this.StartCoroutine(CoRust());
         }
 
-        private void OnRustToggle()
-        {
-            if (_updateAllRunning || _rustLooking) return;
-            if (RustSwitch.On)
-                ShowConfirm(UTSLocalization.Tr("uts.modmanagerui.rust_title"), UTSLocalization.Tr("uts.modmanagerui.rust_off_msg"), () => SwitchRust(false));
-            else if (RustSwitch.Blocked is string why) SetSummary(UTSLocalization.Tr(why), VanillaUI.Warn);
-            else this.StartCoroutine(CoRustOn());
-        }
-
-        private IEnumerator CoRustOn()
+        private IEnumerator CoRust()
         {
             _rustLooking = true;
             SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_looking"), VanillaUI.Muted);
-            var look = RustSwitch.Prepare();
+            var look = RustMove.Prepare($"UsefulTORStuff/{UsefulTORStuffPlugin.PluginVersion}", m => UsefulTORStuffPlugin.Logger?.LogInfo("[Rust] " + m), true);
             while (!look.IsCompleted) yield return null;
             _rustLooking = false;
-            var (package, problem, detail) = look.Result;
+            var a = look.Result;
+            if (a.What == RustMove.Outcome.Ready) UTSRestart.Mark();
             if (_popup == null) yield break;
-            if (problem != null) { SetSummary(UTSLocalization.Tr(problem, detail), VanillaUI.Warn); yield break; }
-            SetSummary("");
-            RustSwitch.Split(package, out string rust, out string stays);
-            ShowConfirm(UTSLocalization.Tr("uts.modmanagerui.rust_title"), UTSLocalization.Tr("uts.modmanagerui.rust_on_msg", rust, stays), () => SwitchRust(true));
-        }
-
-        private void SwitchRust(bool on)
-        {
-            string error = RustSwitch.Set(on);
-            if (error != null) SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_damaged", error), VanillaUI.Bad);
-            else { UTSRestart.Mark(); SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_done"), VanillaUI.Good); }
-            if (_restartButton != null) _restartButton.SetActive(UTSRestart.Needed());
-            UpdateRustToggle();
+            if (a.What == RustMove.Outcome.Ready) SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_done"), VanillaUI.Good);
+            else if (a.What == RustMove.Outcome.Damaged) SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_damaged", a.Detail), VanillaUI.Bad);
+            else SetSummary(UTSLocalization.Tr("uts.modmanagerui.rust_offline"), VanillaUI.Warn);
+            _rustToggle.SetActive(RustMove.GaveUp);
+            _restartButton.SetActive(UTSRestart.Needed());
         }
 
         // Switch every eligible mod to its newest release of the given channel, sequentially (each

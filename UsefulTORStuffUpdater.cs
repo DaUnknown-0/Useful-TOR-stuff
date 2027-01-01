@@ -39,7 +39,8 @@ namespace UsefulTORStuff {
                 AnnouncementDelay = 2f, AnnouncementSettle = 0.6f,
                 Translate = (what, args) => Translate(UsefulTORStuffPlugin.PluginName, what, args),
                 TargetPath = () => UTSModCatalog.ByGuid(UsefulTORStuffPlugin.PluginGuid).WriteTargetPath,
-                Installed = AuditFixD_PluginInstall.Remember
+                Installed = AuditFixD_PluginInstall.Remember,
+                RustTold = RustNotice.Show
             });
         }
 

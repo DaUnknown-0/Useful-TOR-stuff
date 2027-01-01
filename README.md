@@ -1,5 +1,9 @@
 # TOR - Forgotten Fixes
 
+> **TOR - Forgotten Fixes goes on in Rust: [FF-rust](https://github.com/DaUnknown-0/FF-rust).** Version 1.10.1 is the last one in C#. It fetches the Rust versions of all our
+> installed mods by itself and asks for a restart, your settings stay. If a start fails, the C# mods come back.
+> The 64-bit game (Epic Games, Microsoft Store) has no Rust version and stays on 1.10.1.
+
 A companion plugin for [The Other Roles](https://github.com/TheOtherRolesAU/TheOtherRoles) (TOR)
 4.8.0 that bundles several quality-of-life fixes, a pile of new role options, and a cross-mod Mod
 Manager. It resolves TOR types via reflection, so every patch degrades to a no-op (with a log
@@ -201,11 +205,9 @@ Trickster **avatar mixup**, and the **Lover Revenger** awakening sting. Assets l
   with a summary line) and shows each updatable mod's **release notes** in its entry — both from the
   already-fetched GitHub JSON (no extra API calls), and both degrade gracefully for older installed
   updaters that lack the new hooks.
-- **Rust test version** (since 1.10.0): the mods are being rebuilt in Rust to load faster and use less memory. The
-  button "Rust Test Version" below "Test Versions" switches with the next start, and the same button leads back. It
-  needs test versions to be on and the 32-bit game, checks every file, and brings the original mods back by itself if a
-  start fails. Rust versions never arrive as a normal update. Everybody in a lobby needs exactly the same one.
-  Source code and releases of the Rust versions: [FF-rust](https://github.com/DaUnknown-0/FF-rust).
+- **On to Rust** (since 1.10.1): in the background the newest package of our mods in Rust is fetched and checked, a window in the
+  main menu says so, and the next start uses it. Nothing is overwritten: the C# mods are set aside and come back by themselves if a
+  start fails. Then the same package is not tried again by itself, only with the button in this window, or when there is a newer one.
 - **Combined lobby Mod-Check** — when the Chance mod is also installed, the lobby shows a single
   per-player version overview (green ok / red mismatch / gray missing) that this mod renders,
   instead of two separate warning lists. TOR - Hostfix is excluded by design (host-only). Host-side

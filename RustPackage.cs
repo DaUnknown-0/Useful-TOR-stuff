@@ -1,12 +1,13 @@
-// Rust test version of the mods - Copyright (C) 2026 DaUnknown-0. Licensed under GPL-3.0-or-later.
-// Shared by the patcher (TorRustSwitch) and by the C# version of Forgotten Fixes: change _rust/loader/switch/RustPackage.cs, then copy it.
+// The mods in Rust - Copyright (C) 2026-2027 DaUnknown-0. Licensed under GPL-3.0-or-later.
+// The package with the Rust versions: check it, put it in, take it back. The patcher (TorRustSwitch) has the same file.
 //
 // BepInEx/rust/package    the Rust version: manifest.txt and the files, laid out as in BepInEx/plugins
 // BepInEx/rust/original   the C# DLLs while the Rust version runs
-// BepInEx/rust/state.txt  want    "rust": use it from the next start on (set by the button in the Mod Manager)
+// BepInEx/rust/state.txt  want    "rust": use it from the next start on (set by RustMove)
 //                         active  "rust": the files in plugins are the Rust version, "switching": broken off in the middle
 //                         start   "begun" until the main menu stands, then "ok"
-//                         failed  why the original came back, shown in the Mod Manager
+//                         failed  why the original came back
+//                         gaveup  the version that did not start: not tried again by itself
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -45,13 +46,15 @@ namespace TorRust
 
     /// <summary>What manifest.txt says. One entry per line, parts separated by "|":
     /// "version|1.10.0.1", "bits|32", "mod|guid|name|Rust version|C# version|assembly|file,file", "file|sha256|size|path",
-    /// "patcher|sha256|size|TorRustSwitch.dll". Files that belong to no mod are needed by all of them.</summary>
+    /// "patcher|sha256|size|TorRustSwitch.dll". Files that belong to no mod are needed by all of them.
+    /// Every mod is updated by itself (mods/ff/manager/src/rust_update.rs), "host|2" says which package brought the host and this switch.</summary>
     internal sealed class RustPackage
     {
         internal sealed record Mod(string Guid, string Name, string Version, string Basis, string Assembly, string[] Files);
         internal sealed record Item(string Hash, long Size, string Path);
         public string Folder { get; private init; } = "";
         public string Version { get; private set; } = "";
+        public string Host { get; private set; } = "";
         public int Bits { get; private set; }
         public List<Mod> Mods { get; } = new();
         public List<Item> Files { get; } = new();
@@ -75,6 +78,7 @@ namespace TorRust
                     switch (f[0])
                     {
                         case "version": p.Version = f[1]; break;
+                        case "host": p.Host = f[1].Trim(); break;
                         case "bits": p.Bits = int.Parse(f[1]); break;
                         case "mod": p.Mods.Add(new Mod(f[1], f[2], f[3], f[4], f[5], f[6].Split(',').Select(Inside).ToArray())); break;
                         case "file": p.Files.Add(new Item(f[1], long.Parse(f[2]), Inside(f[3]))); break;
